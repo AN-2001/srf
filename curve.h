@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <vector>
 #include "defs.h"
 #include "geom.h"
@@ -28,5 +29,45 @@ Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealT
 
 /* Computes the AABB of a 2D curve. */
 AABB2DType computeAABB( const Polyline2DType &polyline );
-
 AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline );
+
+
+
+class Curve2DQueriesClass {
+    private:
+        std::vector< Polyline3DType > curves;
+        std::vector< Polyline2DType > projections;
+        AABB2DType AABB;
+        RealType gridSize;
+        std::size_t gridWidth;
+        std::size_t gridHeight;
+        std::vector< RealType > distGrid;
+        std::vector< RealType > heightGrid;
+
+        RealType bilinearInterpolation( const std::vector< RealType > &grid, const Point2DType &p ) const;
+        void buildDistGrid();
+        void buildHeightGrid();
+    public:
+        Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize ) :
+            curves( curves ),
+            gridSize( gridSize )
+        {
+            for ( const auto &c : curves )
+                projections.push_back( projectCurve( c ) );
+            AABB = computeAABB( projections );
+            gridWidth = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].x - AABB[ 0 ].x ) / gridSize ) + 1 );
+            gridHeight = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].y - AABB[ 0 ].y ) / gridSize ) + 1 );
+            buildDistGrid();
+            buildHeightGrid();
+        }
+        [[nodiscard]] bool isInside( const Point2DType &p ) const;
+
+        /* Both approximations use bilinear interpolation, might use bicubic in the future. */
+        [[nodiscard]] RealType approxDistToBoundary( const Point2DType &p ) const;
+        [[nodiscard]] RealType approxHeightOnClosestBoundary( const Point2DType &p ) const;
+
+        /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */
+        friend PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
+                                            RealType r,
+                                            std::size_t k );
+};

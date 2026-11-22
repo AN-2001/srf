@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <iostream>
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
@@ -37,19 +38,13 @@ int main()
     curve0 = subdivideCurveUsingPlanarDist( curve0, 0.1 );
     curve1 = subdivideCurveUsingPlanarDist( curve1, 0.1 );
     curve2 = subdivideCurveUsingPlanarDist( curve2, 0.1 );
+    Curve2DQueriesClass curveQueries( { curve0, curve1, curve2 }, 0.005 );
 
     Polyline2DType projected0 = projectCurve( curve0 );
     Polyline2DType projected1 = projectCurve( curve1 );
     Polyline2DType projected2 = projectCurve( curve2 );
     std::vector< Polyline2DType > curves = { projected0, projected1, projected2 };
-    AABB2DType curvesAABB = computeAABB( curves );
-    PointCloudType samples = poissonDiskSampling( curves, 0.05, 50 );
-
-    auto distGrid = computeDistanceGrid( curves, curvesAABB, 0.01 );
-    const RealType gridSize = 0.01 / std::sqrt( 2 );
-    const std::size_t gridWidth = static_cast< std::size_t >( std::ceil( ( curvesAABB[ 1 ].x - curvesAABB[ 0 ].x ) / gridSize ) );
-    const std::size_t gridHeight = static_cast< std::size_t >( std::ceil( ( curvesAABB[ 1 ].y - curvesAABB[ 0 ].y ) / gridSize ) );
-    std::mdspan< RealType, std::dextents< std::size_t, 2 > > distGridView( distGrid.data(), gridHeight + 1, gridWidth + 1 );
+    PointCloudType samples = poissonDiskSampling( curveQueries, 0.05, 50 );
 
     SurfaceStruct surface = buildSurface( projected0, samples,
             [ &curve0, &curve1, &curve2 ]( int id, int indx ) {
@@ -64,13 +59,14 @@ int main()
     // annealSurface( surface );
 
     for ( auto &p : surface.vertices ) {
-        RealType dist = approxDistToBoundary( distGridView, gridSize, Point2DType{ p.x, p.y } - curvesAABB[ 0 ] );
-        RealType fallOff = 1.0 - exp( -dist / 0.1 );
-        RealType d = vector2Dlen( { p.x, p.y } );
-        RealType f = exp( -d*d );
-
-        p.z = f * fallOff + 1.0 * ( 1 - fallOff );
+        RealType dist = curveQueries.approxDistToBoundary( Point2DType{ p.x, p.y } );
+        RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
+        RealType f = computeGaussian( p.xy(), { 0.0, 0.0 }, 0.5 );
+        RealType baseline = curveQueries.approxHeightOnClosestBoundary( Point2DType{ p.x, p.y } );
+        p.z = f * fallOff + baseline * ( 1 - fallOff );
     }
+
+    std::cout << "Built surface!" << std::endl;
 
     SurfaceStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
                                 MatScale( 200 ) *

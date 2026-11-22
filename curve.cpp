@@ -1,7 +1,13 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
+#include <algorithm>
 #include <cmath>
+#include <mdspan>
+
+static inline bool isInside( const Polyline2DType &boundary, const Point2DType &p, bool inside = false );
+static inline RealType exactDistToBoundary( const std::vector< Polyline2DType > &curves, Point2DType p );
+static inline RealType exactClosesetHeightOnBoundary( const std::vector< Polyline3DType > &curves, Point2DType p );
 
 Polyline2DType projectCurve( const Polyline3DType &curve )
 {
@@ -62,4 +68,189 @@ AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline )
     }
 
     return ret;
+}
+
+void Curve2DQueriesClass::buildDistGrid()
+{
+    const std::size_t gridWidth = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].x - AABB[ 0 ].x ) / gridSize ) + 1 );
+    const std::size_t gridHeight = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].y - AABB[ 0 ].y ) / gridSize ) + 1 );
+    this -> distGrid = std::vector< RealType >( gridHeight * gridWidth );
+    std::mdspan gridView( this -> distGrid.data(), gridHeight, gridWidth );
+    for ( std::size_t i = 0; i < gridHeight; i++ ) {
+        for ( std::size_t j = 0; j < gridWidth; j++ ) {
+            Point2DType p = Point2DType{ j * gridSize,  i * gridSize } + AABB[ 0 ];
+            gridView[ i, j ] = exactDistToBoundary( projections, p );
+        }
+    }
+}
+
+void Curve2DQueriesClass::buildHeightGrid()
+{
+    this -> heightGrid = std::vector< RealType >( gridHeight * gridWidth );
+    std::mdspan heightGridView( this -> heightGrid.data(), gridHeight, gridWidth );
+    for ( std::size_t i = 0; i < gridHeight; i++ ) {
+        for ( std::size_t j = 0; j < gridWidth; j++ ) {
+            Point2DType p = Point2DType{ j * gridSize,  i * gridSize } + AABB[ 0 ];
+            heightGridView[ i, j ] = exactClosesetHeightOnBoundary( curves, p );
+        }
+    }
+}
+
+bool Curve2DQueriesClass::isInside( const Point2DType &p ) const
+{
+    bool inside = false;
+    for ( const auto &b : projections )
+        inside = ::isInside( b, p, inside );
+    return inside;
+}
+
+RealType Curve2DQueriesClass::bilinearInterpolation( const std::vector< RealType > &grid, const Point2DType &p ) const
+{
+    /* The point is guaranteed to be inside the bounding box, so we're guaranteed to not index out of bounds. */
+    Point2DType point = p - AABB[ 0 ];
+    std::mdspan gridView( grid.data(), gridHeight, gridWidth );
+
+    std::size_t i00 = std::floor( point.y / gridSize );
+    std::size_t j00 = std::floor( point.x / gridSize );
+
+    std::size_t i01 = i00 + 0;
+    std::size_t j01 = j00 + 1;
+
+    std::size_t i10 = i00 + 1;
+    std::size_t j10 = j00 + 0;
+
+    std::size_t i11 = i00 + 1;
+    std::size_t j11 = j00 + 1;
+
+    RealType fracY = ( point.y - i00 * gridSize ) / gridSize;
+    RealType fracX = ( point.x - j00 * gridSize ) / gridSize;
+
+    RealType p00 = gridView[ i00, j00 ];
+    RealType p01 = gridView[ i01, j01 ];
+    RealType p10 = gridView[ i10, j10 ];
+    RealType p11 = gridView[ i11, j11 ];
+
+    return p00 * ( 1 - fracY ) * ( 1 - fracX ) +
+           p01 * ( 1 - fracY ) * ( fracX ) +
+           p10 * ( fracY ) * ( 1 - fracX ) +
+           p11 * ( fracY ) * ( fracX );
+
+}
+
+RealType Curve2DQueriesClass::approxDistToBoundary( const Point2DType &p ) const
+{
+    return bilinearInterpolation( distGrid, p );
+}
+
+RealType Curve2DQueriesClass::approxHeightOnClosestBoundary( const Point2DType &p ) const
+{
+    return bilinearInterpolation( heightGrid, p );
+}
+
+static inline RealType exactDistToBoundary( const std::vector< Polyline2DType > &curves,
+                                            Point2DType p )
+{
+    RealType dist = INFINITY;
+    for ( const auto &c : curves ) {
+        std::size_t i = c.size() - 1;
+        std::size_t j = 0;
+        for ( ;j < c.size(); i = j++ ) {
+            Point2DType p0 = c[ i ];
+            Point2DType p1 = c[ j ];
+            Point2DType d = p1 - p0;
+            Point2DType diff = p - p0;
+            RealType normalizer = vector2DdotProduct( d, d );
+            if ( normalizer < EPS )
+                continue;
+
+            /* IF we divide by 0 something is srsly wrong, don't bother checking. */
+            RealType t = vector2DdotProduct( diff, d ) / normalizer;
+            t = std::clamp( t, 0.0, 1.0 );
+
+            Point2DType projected = p0 + d * t;
+            dist = std::min( dist, vector2Dlen( p - projected ) );
+        }
+    }
+
+    return dist;
+}
+
+static inline RealType exactClosesetHeightOnBoundary( const std::vector< Polyline3DType > &curves, Point2DType p )
+{
+    RealType dist = INFINITY;
+    RealType height = 0.0;
+
+    for ( const auto &c : curves ) {
+        std::size_t i = c.size() - 1;
+        std::size_t j = 0;
+        for ( ;j < c.size(); i = j++ ) {
+            Point3DType p0 = c[ i ];
+            Point3DType p1 = c[ j ];
+
+            Point2DType d = p1.xy() - p0.xy();
+            Point2DType diff = p - p0.xy();
+            RealType normalizer = vector2DdotProduct( d, d );
+            if ( normalizer < EPS )
+                continue;
+
+            /* IF we divide by 0 something is srsly wrong, don't bother checking. */
+            RealType t = vector2DdotProduct( diff, d ) / normalizer;
+            t = std::clamp( t, 0.0, 1.0 );
+
+            Point2DType projected = p0.xy() + d * t;
+            RealType len = vector2Dlen( p - projected );
+            if ( len < dist ) {
+                dist = len;
+                height = p0.z + t * ( p1.z - p0.z );
+            }
+        }
+    }
+    return height;
+}
+
+static inline bool isInside(
+    const Polyline2DType &boundary,
+    const Point2DType &p,
+    bool inside )
+{
+    const std::size_t n = boundary.size();
+    if ( n < 3 )
+        return false;
+    for ( std::size_t i = 0, j = n - 1; i < n; j = i++ ) {
+        const auto& a = boundary[ j ];
+        const auto& b = boundary[ i ];
+
+        // Check whether p lies on segment a-b.
+        const RealType cross =
+            ( p.x - a.x ) * ( b.y - a.y ) -
+            ( p.y - a.y ) * ( b.x - a.x );
+
+        const RealType scale = std::max({
+            RealType( 1 ),
+            std::abs( p.x ), std::abs( p.y ),
+            std::abs( a.x ), std::abs( a.y ),
+            std::abs( b.x ), std::abs( b.y )
+        });
+
+        const RealType eps =
+            RealType( 32 ) * std::numeric_limits<RealType>::epsilon()
+            * scale * scale;
+
+        if ( std::abs( cross ) <= eps &&
+            p.x >= std::min( a.x, b.x ) - eps / scale &&
+            p.x <= std::max( a.x, b.x ) + eps / scale &&
+            p.y >= std::min( a.y, b.y ) - eps / scale &&
+            p.y <= std::max( a.y, b.y ) + eps / scale )
+            return true;
+
+        if ( ( a.y > p.y ) != ( b.y > p.y ) ) {
+            const RealType xIntersect =
+                a.x + ( p.y - a.y ) * ( b.x - a.x ) / ( b.y - a.y );
+
+            if ( p.x < xIntersect )
+                inside = !inside;
+        }
+    }
+
+    return inside;
 }

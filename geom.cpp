@@ -110,6 +110,18 @@ MatType MatRotateZ( RealType ang )
     return ret;
 }
 
+MatType MatReflect( Vector3DType n )
+{
+    MatType ret = {
+        {
+            { 1 - 2 * n.x * n.x,   - 2* n.x * n.y,    - 2 * n.x * n.z, 0.0 },
+            {   - 2 * n.y * n.x, 1 - 2 * n.y * n.y,   - 2 * n.y * n.z, 0.0 },
+            {   - 2 * n.z * n.x,   - 2 * n.z * n.y, 1 - 2 * n.z * n.z, 0.0 },
+            { 0.0, 0.0, 0.0, 1.0 },
+        }
+    };
+    return ret;
+}
 
 MatType MatTranspose( const MatType &mat )
 {
@@ -157,60 +169,4 @@ Point3DType operator*( const MatType &mat, const Point3DType &p )
     z = px * mat[ 2 ][ 0 ] + py * mat[ 2 ][ 1 ] + pz * mat[ 2 ][ 2 ] + mat[ 2 ][ 3 ];
 
     return ret;
-}
-
-Vector2DType operator+( const Vector2DType &v1, const Vector2DType &v2 )
-{
-    return { v1.x + v2.x, v1.y + v2.y };
-}
-
-Vector2DType operator-( const Vector2DType &v1, const Vector2DType &v2 )
-{
-    return v1 + v2 * -1;
-}
-
-Vector2DType operator*( const Vector2DType &v, RealType s )
-{
-    return { v.x * s, v.y * s };
-}
-
-Vector2DType operator*( RealType s, const Vector2DType &v )
-{
-    return v * s;
-}
-
-RealType vector2DdotProduct( const Vector2DType &v0, const Vector2DType &v1 )
-{
-    return v0.x * v1.x + v0.y * v1.y;
-}
-
-RealType vector2Dlen( const Vector2DType &v )
-{
-    return std::sqrt( vector2DdotProduct( v, v ) );
-}
-
-Vector3DType operator+( const Vector3DType &v1, const Vector3DType &v2 )
-{
-    return { v1.x + v2.x, v1.y + v2.y, v1.z + v2.z };
-}
-
-Vector3DType operator-( const Vector3DType &v1, const Vector3DType &v2 )
-{
-    return v1 + v2 * -1;
-
-}
-
-Vector3DType operator*( const Vector3DType &v, RealType s )
-{
-    return { v.x * s, v.y * s, v.z * s };
-}
-
-Vector3DType operator*( RealType s, const Vector3DType &v )
-{
-    return v * s;
-}
-
-RealType vector3Dlen( const Vector3DType &v )
-{
-    return std::sqrt( v.x * v.x + v.y * v.y + v.z * v.z );
 }
