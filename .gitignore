@@ -2,3 +2,5 @@
 srf
 compile_commands.json
 /.cache
+*.ppm
+*.png
