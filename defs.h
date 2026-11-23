@@ -9,8 +9,5 @@
 
 #pragma once
 
-#include <cstdint>
-#include <utility>
-
 using RealType = double;
-static constexpr RealType EPS = 1e-6;
+static constexpr RealType EPS = 1e-8;

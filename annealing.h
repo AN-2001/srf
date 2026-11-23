@@ -12,7 +12,8 @@
 \******************************************************************************/
 
 #pragma once
-#include "surface.h"
+#include "defs.h"
+#include "mesh.h"
 
 struct AnnealingConfig {
     std::size_t burnIn = 1'000'000;
@@ -22,4 +23,4 @@ struct AnnealingConfig {
     RealType betaEnd = 2000;
 };
 
-void annealSurface( SurfaceStruct &surface, AnnealingConfig config = {} );
+void annealSurface( MeshStruct &surface, AnnealingConfig config = {} );

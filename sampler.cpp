@@ -92,3 +92,28 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
 
     return ret;
 }
+
+PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gridSize )
+{
+    PointCloudType ret;
+    RealType distX = ( query.AABB[ 1 ].x - query.AABB[ 0 ].x ) / gridSize;
+    RealType distY = distX * std::sqrt( 3 ) / 2.0;
+    std::size_t numPointsX = gridSize;
+    std::size_t numPointsY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / distY;
+    distY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / numPointsY;
+
+    for ( std::size_t i = 0; i < numPointsY; ++i ) {
+         RealType offset = ( i % 2 == 0 ) ? 0.0 : distX * 0.5;
+        for ( std::size_t j = 0; j < numPointsX; ++j ) {
+            Point2DType p( j * distX + offset, i * distY );
+
+            p = p + query.AABB[ 0 ];
+            if ( query.approxDistToBoundary( p ) < EPS )
+                continue;
+            if ( !query.isInside( p ) )
+                continue;
+            ret.push_back( p );
+        }
+    }
+    return ret;
+}

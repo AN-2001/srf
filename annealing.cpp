@@ -1,53 +1,16 @@
 #include "annealing.h"
 #include "geom.h"
-#include "ppm.h"
-#include "render.h"
-#include "surface.h"
+#include "mesh.h"
 #include <cstddef>
 #include <cstdio>
-#include <fstream>
 #include <random>
 
 using TriangleType = std::array< Point3DType, 3 >;
 
 static inline RealType triangleArea( const TriangleType &tri );
 
-// static void writeOutput( SurfaceStruct &surface ) 
-// {
-//     static int num = 0;
-// 
-//     constexpr RealType isoX = M_PI / 4.0;
-//     constexpr RealType isoZ = -std::atan( 1.0 / std::sqrt( 2.0 ) );
-// 
-//     SurfaceStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
-//                                 MatScale( 200 ) *
-//                                 MatRotateZ( isoZ ) * 
-//                                 MatRotateY( M_PI / 4.0 ) *
-//                                 MatRotateX( isoX ) * surface;
-//     AABB3DType AABB = computeAABB( surface );
-// 
-//     PpmImgClass< 800, 800 > img;
-//     for ( const auto &[ t1, t2, t3 ] : transformed.triangles ) {
-//         RenderTriangleStruct tri{
-//             .vertices = {
-//             transformed.vertices[ t1 ],
-//             transformed.vertices[ t2 ],
-//             transformed.vertices[ t3 ],
-//         },
-//             .cols = { ( surface.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) ,
-//                       ( surface.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) ,
-//                       ( surface.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
-//         drawTriangle( tri, img.getView() );
-//     }
-// 
-//     char buff[1024];
-//     sprintf( buff, "./artifacts/out%05d.ppm", num++ );
-//     std::ofstream file( buff );
-//     file << img;
-// 
-// }
 
-void annealSurface( SurfaceStruct &surface, AnnealingConfig config )
+void annealSurface( MeshStruct &surface, AnnealingConfig config )
 {
     std::size_t i;
     std::size_t n = surface.vertices.size();

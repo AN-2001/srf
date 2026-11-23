@@ -18,17 +18,15 @@ extern "C" {
 #include "triangle.h"
 }
 
-#include "surface.h"
+#include "mesh.h"
 #include "geom.h"
-#include "sampler.h"
 
-#include <vector>
 
-SurfaceStruct buildSurface( const Polyline2DType &boundary,
-                            const PointCloudType &pointCloud,
-                            std::function< RealType( int, int ) > zAssigner,
-                            const std::vector< Polyline2DType > &holes,
-                            const std::vector< Point2DType > &pointsInHoles )
+MeshStruct meshBuild( const Polyline2DType &boundary,
+                      const PointCloudType &pointCloud,
+                      std::function< RealType( int, int ) > zAssigner,
+                      const std::vector< Polyline2DType > &holes,
+                      const std::vector< Point2DType > &pointsInHoles )
 {
     int nb = boundary.size();
     for ( const auto &c : holes )
@@ -110,7 +108,7 @@ SurfaceStruct buildSurface( const Polyline2DType &boundary,
 
     triangulate(switches, &in, &out, nullptr);
 
-    SurfaceStruct surface;
+    MeshStruct mesh;
 
     std::size_t boundarySize = nb;
     std::size_t innerCount = 0;
@@ -124,35 +122,35 @@ SurfaceStruct buildSurface( const Polyline2DType &boundary,
         }
     }
 
-    surface.boundaryCutoff = boundarySize;
-    surface.vertices.resize( out.numberofpoints );
+    mesh.boundaryCutoff = boundarySize;
+    mesh.vertices.resize( out.numberofpoints );
     for ( int i = 0; i < out.numberofpoints; ++i ) {
-        surface.vertices[ indexMap[ i ] ].x = out.pointlist[ 2 * i ];
-        surface.vertices[ indexMap[ i ] ].y = out.pointlist[ 2 * i + 1 ];
+        mesh.vertices[ indexMap[ i ] ].x = out.pointlist[ 2 * i ];
+        mesh.vertices[ indexMap[ i ] ].y = out.pointlist[ 2 * i + 1 ];
 
-        if ( indexMap[ i ] < surface.boundaryCutoff ) {
+        if ( indexMap[ i ] < mesh.boundaryCutoff ) {
             auto &[ id, index ] = markerToIdIdx[ indexMap[ i ] ];
-            surface.vertices[ indexMap[ i ] ].z = zAssigner( id, index );
+            mesh.vertices[ indexMap[ i ] ].z = zAssigner( id, index );
         } else
-            surface.vertices[ indexMap[ i ] ].z = 0;
+            mesh.vertices[ indexMap[ i ] ].z = 0;
     }
 
-    surface.triangles.reserve( out.numberoftriangles );
+    mesh.triangles.reserve( out.numberoftriangles );
 
     for ( int i = 0; i < out.numberoftriangles; ++i ) {
         const int *t = out.trianglelist + i * out.numberofcorners;
-        surface.triangles.push_back({
+        mesh.triangles.push_back({
             static_cast< std::size_t >( indexMap[ t[ 0 ] ] ),
             static_cast< std::size_t >( indexMap[ t[ 1 ] ] ),
             static_cast< std::size_t >( indexMap[ t[ 2 ] ] )
         });
     }
 
-    surface.vertexMap.resize( surface.vertices.size() );
+    mesh.vertexMap.resize( mesh.vertices.size() );
 
-    for ( std::size_t ti = 0; ti < surface.triangles.size(); ++ti )
-        for ( std::size_t vi : surface.triangles[ ti ] )
-            surface.vertexMap[ vi ].push_back( ti );
+    for ( std::size_t ti = 0; ti < mesh.triangles.size(); ++ti )
+        for ( std::size_t vi : mesh.triangles[ ti ] )
+            mesh.vertexMap[ vi ].push_back( ti );
 
     trifree(out.pointlist);
     trifree(out.pointmarkerlist);
@@ -160,14 +158,14 @@ SurfaceStruct buildSurface( const Polyline2DType &boundary,
     trifree(out.segmentlist);
     trifree(out.segmentmarkerlist);
 
-    return surface;
+    return mesh;
 }
 
 
-AABB3DType computeAABB( const SurfaceStruct &surface )
+AABB3DType computeAABB( const MeshStruct &mesh )
 {
     AABB3DType ret{ { { INFINITY, INFINITY, INFINITY }, { -INFINITY, -INFINITY, -INFINITY } } };
-    for ( const auto &p : surface.vertices ) {
+    for ( const auto &p : mesh.vertices ) {
         ret[ 0 ].x = std::min( ret[ 0 ].x, p.x );
         ret[ 0 ].y = std::min( ret[ 0 ].y, p.y );
         ret[ 0 ].z = std::min( ret[ 0 ].z, p.z );
@@ -181,9 +179,9 @@ AABB3DType computeAABB( const SurfaceStruct &surface )
 }
 
 
-SurfaceStruct operator*( const MatType &mat, const SurfaceStruct &surface )
+MeshStruct operator*( const MatType &mat, const MeshStruct &mesh )
 {
-    SurfaceStruct ret = surface;
+    MeshStruct ret = mesh;
     for ( auto &v : ret.vertices )
         v = mat * v;
     return ret;

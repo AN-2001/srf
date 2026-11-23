@@ -8,8 +8,7 @@
 #include "ppm.h"
 #include "render.h"
 #include "sampler.h"
-#include "surface.h"
-#include "annealing.h"
+#include "mesh.h"
 
 int main()
 {
@@ -17,13 +16,19 @@ int main()
 
     constexpr RealType PI = std::numbers::pi;
 
-    curve0.emplace_back(  1.0,  1.0, 0.0 );
-    curve0.emplace_back( -1.0,  1.0, 0.0 );
-    curve0.emplace_back( -1.0, -1.0, 0.0 );
-    curve0.emplace_back(  1.0, -1.0, 0.0 );
+    // curve0.emplace_back(  1.0,  1.0, 0.0 );
+    // curve0.emplace_back( -1.0,  1.0, 0.0 );
+    // curve0.emplace_back( -1.0, -1.0, 0.0 );
+    // curve0.emplace_back(  1.0, -1.0, 0.0 );
 
 
     const int arcSegments = 40;
+
+    for ( std::size_t i = 0; i <= arcSegments; ++i ) { 
+        RealType t = ( i / 40.0 );
+        curve0.emplace_back( cos( t * PI * 2 ), sin( t * PI * 2 ), 0.0 );
+    }
+
     for ( std::size_t i = 0; i <= arcSegments; ++i ) { 
         RealType t = ( i / 40.0 );
         curve1.emplace_back( 0.25 * cos( t * PI * 2 ) + 0.5, 0.25 * sin( t * PI * 2 ), 1.0 );
@@ -44,9 +49,9 @@ int main()
     Polyline2DType projected1 = projectCurve( curve1 );
     Polyline2DType projected2 = projectCurve( curve2 );
     std::vector< Polyline2DType > curves = { projected0, projected1, projected2 };
-    PointCloudType samples = poissonDiskSampling( curveQueries, 0.05, 50 );
+    PointCloudType samples = uniformSampling( curveQueries, 20 );
 
-    SurfaceStruct surface = buildSurface( projected0, samples,
+    MeshStruct mesh = meshBuild( projected0, samples,
             [ &curve0, &curve1, &curve2 ]( int id, int indx ) {
                 if ( id == 0 )
                     return curve0[ indx ].z;
@@ -56,21 +61,20 @@ int main()
             },
             { projected1, projected2 }, { { 0.5, 0.0 }, { -0.5, 0.0 } } );
 
-    // annealSurface( surface );
-
-    for ( auto &p : surface.vertices ) {
-        RealType dist = curveQueries.approxDistToBoundary( Point2DType{ p.x, p.y } );
+    for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i ) {
+        auto &p = mesh.vertices[ i ];
+        RealType dist = curveQueries.approxDistToBoundary( p.xy() );
         RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
-        RealType f = computeGaussian( p.xy(), { 0.0, 0.0 }, 0.5 );
+        RealType f = computeGaussian( p.xy(), { -1.0, 0.0 }, 1.0 );
         RealType baseline = curveQueries.approxHeightOnClosestBoundary( Point2DType{ p.x, p.y } );
         p.z = f * fallOff + baseline * ( 1 - fallOff );
     }
 
-    std::cout << "Built surface!" << std::endl;
+    std::cout << "Built mesh!" << std::endl;
 
-    SurfaceStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
+    MeshStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
                                 MatScale( 200 ) *
-                                surface;
+                                mesh;
     // AABB3DType AABB = computeAABB( transformed );
 
     PpmImgClass< 800, 800 > img;
@@ -79,9 +83,9 @@ int main()
         Point3DType p1 = transformed.vertices[ t2 ];
         Point3DType p2 = transformed.vertices[ t3 ];
 
-        Point3DType op0 = surface.vertices[ t1 ];
-        Point3DType op1 = surface.vertices[ t2 ];
-        Point3DType op2 = surface.vertices[ t3 ];
+        Point3DType op0 = mesh.vertices[ t1 ];
+        Point3DType op1 = mesh.vertices[ t2 ];
+        Point3DType op2 = mesh.vertices[ t3 ];
 
         RenderTriangleStruct tri{
             .vertices = { p0, p1, p2 },
@@ -108,13 +112,13 @@ int main()
         
         a = a * a;
 
-        SurfaceStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
+        MeshStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
                                     MatScale( 200 ) *
                                     MatRotateZ( a * isoZ  ) * 
                                     MatRotateY( a * M_PI / 4.0 ) *
                                     MatRotateX( a * isoX ) * 
                                     MatRotateZ( b * M_PI * 2 ) *
-                                    surface;
+                                    mesh;
         // AABB3DType AABB = computeAABB( transformed );
 
         PpmImgClass< 800, 800 > img;
@@ -123,9 +127,9 @@ int main()
             Point3DType p1 = transformed.vertices[ t2 ];
             Point3DType p2 = transformed.vertices[ t3 ];
 
-            Point3DType op0 = surface.vertices[ t1 ];
-            Point3DType op1 = surface.vertices[ t2 ];
-            Point3DType op2 = surface.vertices[ t3 ];
+            Point3DType op0 = mesh.vertices[ t1 ];
+            Point3DType op1 = mesh.vertices[ t2 ];
+            Point3DType op2 = mesh.vertices[ t3 ];
 
             RenderTriangleStruct tri{
                 .vertices = { p0, p1, p2 },

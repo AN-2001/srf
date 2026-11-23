@@ -4,7 +4,7 @@ DEP_FLAGS := -MMD -MP
 LINK_FLAGS :=
 LIBS := ./triangle/triangle.o
 OBJ := ./artifacts/geom.o ./artifacts/sampler.o ./artifacts/curve.o \
-	   ./artifacts/render.o ./artifacts/surface.o ./artifacts/annealing.o \
+	   ./artifacts/render.o ./artifacts/mesh.o ./artifacts/annealing.o \
 	   ./artifacts/main.o
 DEP := $(OBJ:.o=.d)
 TARGET := srf

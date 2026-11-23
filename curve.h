@@ -31,8 +31,6 @@ Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealT
 AABB2DType computeAABB( const Polyline2DType &polyline );
 AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline );
 
-
-
 class Curve2DQueriesClass {
     private:
         std::vector< Polyline3DType > curves;
@@ -70,4 +68,6 @@ class Curve2DQueriesClass {
         friend PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
                                             RealType r,
                                             std::size_t k );
+        friend PointCloudType uniformSampling( const Curve2DQueriesClass &query,
+                                               std::size_t gridSize );
 };
