@@ -1,3 +1,13 @@
+/******************************************************************************\
+*  sampler.h                                                                   *
+*                                                                              *
+*  Implements different random points samplers using a curve query class.      *
+*  All points must be in the interior of the curve.                            *
+*                                                                              *
+*              Written by A.N.                                  11-23-2026     *
+*                                                                              *
+\******************************************************************************/
+
 #pragma once
 
 #include "defs.h"
