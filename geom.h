@@ -131,3 +131,10 @@ constexpr RealType computeGaussian( Point2DType v, Point2DType mu, RealType sigm
 {
     return std::exp( -1 * vector2DdotProduct( v - mu, v - mu ) / ( 2 * sigma * sigma ) );
 }
+
+constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &point )
+{
+    /* Points on the north edge or the western edge don't count! */
+    return point.x > AABB[ 0 ].x && point.x <= AABB[ 1 ].x &&
+           point.y > AABB[ 0 ].y && point.y <= AABB[ 1 ].y;
+}

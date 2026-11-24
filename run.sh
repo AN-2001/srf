@@ -1,5 +1,6 @@
 #!/bin/bash
 
+ulimit -s unlimited
 ./srf
 magick out.ppm out.png
 cd ./artifacts

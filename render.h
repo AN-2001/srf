@@ -31,7 +31,9 @@ std::generator< std::tuple< int, int, RealType, RealType > >
 
 template <typename Extents, typename Layout, typename Accessor>
 void drawTriangle( const RenderTriangleStruct &triangle, 
-                   std::mdspan< PpmPixelStruct, Extents, Layout, Accessor > imgView )
+                   std::mdspan< PpmPixelStruct, Extents, Layout, Accessor > imgView,
+                   RealType strokeColour = -1,
+                   bool fill = true )
 {
     int height = imgView.extent( 0 );
     int width = imgView.extent( 1 );
@@ -52,7 +54,7 @@ void drawTriangle( const RenderTriangleStruct &triangle,
                 bounds[ y ].second = { x, c, z };
             if ( x < 0 || x >= width ) 
                 continue;
-            imgView[ y, x ] = { -1, z + Z_OFFSET };
+            imgView[ y, x ] = { strokeColour, z + Z_OFFSET };
         }
 
     };
@@ -60,6 +62,8 @@ void drawTriangle( const RenderTriangleStruct &triangle,
     drawSingleLine( 0, 1 );
     drawSingleLine( 1, 2 );
     drawSingleLine( 2, 0 );
+    if ( !fill )
+        return;
 
     minY = std::clamp( minY, 0, height - 1 );
     maxY = std::clamp( maxY, 0, height - 1 );
