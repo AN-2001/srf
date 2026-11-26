@@ -17,39 +17,55 @@
 #include <vector>
 #include "defs.h"
 
-struct Vector2DType {
+template < std::size_t tag >
+struct Vector2DTagType {
     RealType x, y;
 };
 
-struct Vector2DProxyType {
+template < std::size_t tag >
+struct Vector2DTagProxyType {
     RealType &x, &y;
-    operator Vector2DType() 
+    operator Vector2DTagType< tag >() 
     {
         return { x, y };
     }
 };
 
-struct Vector3DType {
+template < std::size_t tag >
+struct Vector3DTagType {
     RealType x, y, z;
-    constexpr Vector2DProxyType xy() 
+    constexpr Vector2DTagProxyType< tag > xy() 
     {
         return { x, y };
     }
 
-    constexpr Vector2DType xy() const
+    constexpr Vector2DTagType< tag > xy() const
     {
         return { x, y };
     }
 };
 
-using Point2DType = Vector2DType;
-using Point3DType = Vector3DType;
+using Vector2DType = Vector2DTagType< 0 >;
+using Point2DType = Vector2DTagType< 1 >;
+using Vector3DType = Vector3DTagType< 0 >;
+using Point3DType = Vector3DTagType< 1 >;
 
 using PointCloudType = std::vector< Point2DType >;
 
 using AABB2DType = std::array< Point2DType, 2 >;
 using AABB3DType = std::array< Point3DType, 2 >;
 using MatType = std::array< std::array< RealType, 4 >, 4 >;
+
+struct CircleType {
+    Point2DType center;
+    RealType r;
+};
+
+/* Represents a planar segment. */
+struct Quad3DType {
+    Point3DType topLeft;
+    Vector3DType v1, v2;
+};
 
 MatType MatZero();
 MatType MatIdentity();
@@ -64,16 +80,29 @@ MatType MatTranspose( const MatType &mat );
 MatType MatInvertRotation( const MatType &rotationMatrix );
 MatType MatInvertTranslation( const MatType &translationMatrix );
 MatType operator*( const MatType &m1, const MatType &m2 );
-Point3DType operator*( const MatType &mat, const Point3DType &v );
+Point3DType operator*( const MatType &mat, const Point3DType &p );
+Vector3DType operator*( const MatType &mat, const Vector3DType &v );
+Quad3DType operator*( const MatType &mat, const Quad3DType &quad );
 
 constexpr Vector2DType operator*( const Vector2DType &v, RealType s )
 {
     return { v.x * s, v.y * s };
 }
 
+
 constexpr Vector2DType operator*( RealType s, const Vector2DType &v )
 {
     return v * s;
+}
+
+constexpr Point2DType operator+( const Vector2DType &v, const Point2DType &p )
+{
+    return { v.x + p.x, p.y + v.y };
+}
+
+constexpr Point2DType operator+( const Point2DType &p, const Vector2DType &v )
+{
+    return { v.x + p.x, p.y + v.y };
 }
 
 constexpr Vector2DType operator+( const Vector2DType &v1, const Vector2DType &v2 )
@@ -81,10 +110,19 @@ constexpr Vector2DType operator+( const Vector2DType &v1, const Vector2DType &v2
     return { v1.x + v2.x, v1.y + v2.y };
 }
 
+constexpr Point2DType operator-( const Point2DType &p, const Vector2DType &v )
+{
+    return p + -1 * v;
+}
+
 constexpr Vector2DType operator-( const Vector2DType &v1, const Vector2DType &v2 )
 {
     return v1 + -1 * v2;
+}
 
+constexpr Vector2DType operator-( const Point2DType &p1, const Point2DType &p2 )
+{
+    return { p1.x - p2.x, p1.y - p2.y };
 }
 
 constexpr RealType vector2DdotProduct( const Vector2DType &v0, const Vector2DType &v1 )
@@ -112,9 +150,24 @@ constexpr Vector3DType operator+( const Vector3DType &v1, const Vector3DType &v2
     return { v1.x + v2.x, v1.y + v2.y, v1.z + v2.z };
 }
 
+constexpr Point3DType operator+( const Point3DType &p, const Vector3DType &v )
+{
+    return { p.x + v.x, p.y + v.y, p.z + v.z };
+}
+
+constexpr Point3DType operator+( const Vector3DType &v, const Point3DType &p )
+{
+    return { p.x + v.x, p.y + v.y, p.z + v.z };
+}
+
 constexpr Vector3DType operator-( const Vector3DType &v1, const Vector3DType &v2 )
 {
     return v1 + v2 * -1;
+}
+
+constexpr Vector3DType operator-( const Point3DType &p1, const Point3DType &p2 )
+{
+    return { p1.x - p2.x, p1.y - p2.y, p1.z - p2.z };
 }
 
 constexpr RealType vector3Dlen( const Vector3DType &v )
@@ -137,4 +190,38 @@ constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &poi
     /* Points on the north edge or the western edge don't count! */
     return point.x > AABB[ 0 ].x && point.x <= AABB[ 1 ].x &&
            point.y > AABB[ 0 ].y && point.y <= AABB[ 1 ].y;
+}
+
+consteval AABB2DType computeAABB( const CircleType &circ )
+{
+    return { circ.center + Vector2DType{ -circ.r, circ.r },
+             circ.center + Vector2DType{  circ.r, -circ.r } };
+}
+
+constexpr bool AABB2DIntersectoin( const AABB2DType &box0,
+                                   const AABB2DType &box1 )
+{
+    /* Both intervals must intersect. */
+    /* Keep in mind convention is that intervals are given in ( a, b ] convention */
+    static constexpr auto
+        intervalIntersection = []( RealType a, RealType b,
+                                   RealType c, RealType d ) {
+            return ( a > c && a <= d ) ||
+                   ( b > c && b <= d ) ||
+                   ( c > a && c <= b ) ||
+                   ( d > a && d <= b );
+    };
+
+    return intervalIntersection( box0[ 0 ].x, box0[ 1 ].x,
+                                 box1[ 0 ].x, box1[ 1 ].x ) &&
+           intervalIntersection( box0[ 0 ].y, box0[ 1 ].y,
+                                 box1[ 0 ].y, box1[ 1 ].y );
+}
+constexpr Quad3DType AABB2DToQuad( const AABB2DType &AABB,
+                                   RealType z )
+{
+
+    return { Point3DType{ AABB[ 0 ].x, AABB[ 0 ].y, z },
+             Vector3DType{ AABB[ 1 ].x - AABB[ 0 ].x, 0.0, z },
+             Vector3DType{ 0.0, AABB[ 1 ].y - AABB[ 0 ].y, z }, };
 }

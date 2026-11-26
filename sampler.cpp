@@ -14,7 +14,7 @@ static std::mt19937 gen{ rd() };
 static std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
 static constexpr RealType pi = std::numbers::pi_v< RealType >;
 
-static inline Point2DType uniformAnnulusSampler( RealType r )
+static inline Vector2DType uniformAnnulusSampler( RealType r )
 {
     RealType u = dist( gen ),
              v = dist( gen ),
@@ -105,9 +105,8 @@ PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gr
     for ( std::size_t i = 0; i < numPointsY; ++i ) {
          RealType offset = ( i % 2 == 0 ) ? 0.0 : distX * 0.5;
         for ( std::size_t j = 0; j < numPointsX; ++j ) {
-            Point2DType p( j * distX + offset, i * distY );
-
-            p = p + query.AABB[ 0 ];
+            Vector2DType v( j * distX + offset, i * distY );
+            Point2DType p = query.AABB[ 0 ] + v;
             if ( query.approxDistToBoundary( p ) < EPS )
                 continue;
             if ( !query.isInside( p ) )

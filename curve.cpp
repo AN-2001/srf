@@ -33,7 +33,8 @@ Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealT
         ret.push_back( vPrev );
         for ( std::size_t i = 1; i < divisions; ++i ) {
             RealType t = RealType( i ) / divisions;
-            ret.push_back( vPrev * ( 1 - t ) + vCurr * t );
+            Vector3DType diff = vCurr - vPrev;
+            ret.push_back( vPrev + diff * t );
         }
     }
 
@@ -78,7 +79,7 @@ void Curve2DQueriesClass::buildDistGrid()
     std::mdspan gridView( this -> distGrid.data(), gridHeight, gridWidth );
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
-            Point2DType p = Point2DType{ j * gridSize,  i * gridSize } + AABB[ 0 ];
+            Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
             gridView[ i, j ] = exactDistToBoundary( projections, p );
         }
     }
@@ -90,7 +91,7 @@ void Curve2DQueriesClass::buildHeightGrid()
     std::mdspan heightGridView( this -> heightGrid.data(), gridHeight, gridWidth );
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
-            Point2DType p = Point2DType{ j * gridSize,  i * gridSize } + AABB[ 0 ];
+            Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
             heightGridView[ i, j ] = exactClosesetHeightOnBoundary( curves, p );
         }
     }
@@ -107,11 +108,11 @@ bool Curve2DQueriesClass::isInside( const Point2DType &p ) const
 RealType Curve2DQueriesClass::bilinearInterpolation( const std::vector< RealType > &grid, const Point2DType &p ) const
 {
     /* The point is guaranteed to be inside the bounding box, so we're guaranteed to not index out of bounds. */
-    Point2DType point = p - AABB[ 0 ];
+    Vector2DType vec = p - AABB[ 0 ];
     std::mdspan gridView( grid.data(), gridHeight, gridWidth );
 
-    std::size_t i00 = std::floor( point.y / gridSize );
-    std::size_t j00 = std::floor( point.x / gridSize );
+    std::size_t i00 = std::floor( vec.y / gridSize );
+    std::size_t j00 = std::floor( vec.x / gridSize );
 
     std::size_t i01 = i00 + 0;
     std::size_t j01 = j00 + 1;
@@ -122,8 +123,8 @@ RealType Curve2DQueriesClass::bilinearInterpolation( const std::vector< RealType
     std::size_t i11 = i00 + 1;
     std::size_t j11 = j00 + 1;
 
-    RealType fracY = ( point.y - i00 * gridSize ) / gridSize;
-    RealType fracX = ( point.x - j00 * gridSize ) / gridSize;
+    RealType fracY = ( vec.y - i00 * gridSize ) / gridSize;
+    RealType fracX = ( vec.x - j00 * gridSize ) / gridSize;
 
     RealType p00 = gridView[ i00, j00 ];
     RealType p01 = gridView[ i01, j01 ];
@@ -157,8 +158,8 @@ static inline RealType exactDistToBoundary( const std::vector< Polyline2DType > 
         for ( ;j < c.size(); i = j++ ) {
             Point2DType p0 = c[ i ];
             Point2DType p1 = c[ j ];
-            Point2DType d = p1 - p0;
-            Point2DType diff = p - p0;
+            Vector2DType d = p1 - p0;
+            Vector2DType diff = p - p0;
             RealType normalizer = vector2DdotProduct( d, d );
             if ( normalizer < EPS )
                 continue;
@@ -187,8 +188,8 @@ static inline RealType exactClosesetHeightOnBoundary( const std::vector< Polylin
             Point3DType p0 = c[ i ];
             Point3DType p1 = c[ j ];
 
-            Point2DType d = p1.xy() - p0.xy();
-            Point2DType diff = p - p0.xy();
+            Vector2DType d = p1.xy() - p0.xy();
+            Vector2DType diff = p - p0.xy();
             RealType normalizer = vector2DdotProduct( d, d );
             if ( normalizer < EPS )
                 continue;

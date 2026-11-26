@@ -81,39 +81,16 @@ struct SurfaceClass {
     void render( auto ppmView, auto &trans )
     {
         for ( const auto &iter : nodeList ) {
-            Point3DType p0, p1, p2, p3;
             auto &domain = iter -> state.domain;
-
-
-            // bool mInside = curveQuery.isInside( ( domain[ 0 ] + domain[ 1 ] ) * 0.5 );
-            // bool a0Inside = curveQuery.isInside( domain[ 0 ] );
-            // bool a1Inside = curveQuery.isInside( domain[ 1 ] );
-            // bool a2Inside = curveQuery.isInside( { domain[ 0 ].x, domain[ 1 ].y }  );
-            // bool a3Inside = curveQuery.isInside( { domain[ 1 ].x, domain[ 0 ].y } );
-
-            // if ( !mInside || !a0Inside || !a1Inside || !a2Inside || !a3Inside )
-            //     continue;
-            
-            p0 = Point3DType( domain[ 1 ].x, domain[ 1 ].y, -0.5 );
-            p1 = Point3DType( domain[ 1 ].x, domain[ 0 ].y, -0.5 );
-            p2 = Point3DType( domain[ 0 ].x, domain[ 0 ].y, -0.5 );
-            p3 = Point3DType( domain[ 0 ].x, domain[ 1 ].y, -0.5 );
-
-            p0 = trans * p0;
-            p1 = trans * p1;
-            p2 = trans * p2;
-            p3 = trans * p3;
-
-            RenderTriangleStruct tri0{
-                .vertices = { p0, p1, p2 },
-                .cols = { 0.2, 0.2, 0.2 } };
-
-            RenderTriangleStruct tri1{
-                .vertices = { p2, p3, p0 },
-                .cols = { 0.2, 0.2, 0.2 } };
-
-            drawTriangle( tri0, ppmView, 0.5, false );
-            drawTriangle( tri1, ppmView, 0.5, false );
+            Quad3DType quad = trans * AABB2DToQuad( domain, 0.0 );
+            RenderQuadStruct q{ 
+                .vertices = { quad.topLeft + quad.v1 + quad.v2,
+                              quad.topLeft + quad.v1, 
+                              quad.topLeft,
+                              quad.topLeft + quad.v2 },
+                .cols = { 0.0, 0.0, 0.0, 0.0 }
+            };
+            drawQuad( q, ppmView, 0.5, false );
         }
 
     }

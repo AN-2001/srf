@@ -1,4 +1,3 @@
-
 #include "geom.h"
 #include "defs.h"
 #include <cmath>
@@ -169,4 +168,24 @@ Point3DType operator*( const MatType &mat, const Point3DType &p )
     z = px * mat[ 2 ][ 0 ] + py * mat[ 2 ][ 1 ] + pz * mat[ 2 ][ 2 ] + mat[ 2 ][ 3 ];
 
     return ret;
+}
+
+Vector3DType operator*( const MatType &mat, const Vector3DType &v )
+{
+    Vector3DType ret;
+
+    auto &[ x, y, z ] = ret;
+    const auto &[ vx, vy, vz ] = v;
+
+    x = vx * mat[ 0 ][ 0 ] + vy * mat[ 0 ][ 1 ] + vz * mat[ 0 ][ 2 ];
+    y = vx * mat[ 1 ][ 0 ] + vy * mat[ 1 ][ 1 ] + vz * mat[ 1 ][ 2 ];
+    z = vx * mat[ 2 ][ 0 ] + vy * mat[ 2 ][ 1 ] + vz * mat[ 2 ][ 2 ];
+
+    return ret;
+
+}
+
+Quad3DType operator*( const MatType &mat, const Quad3DType &quad )
+{
+    return { mat * quad.topLeft, mat * quad.v1, mat * quad.v2 };
 }

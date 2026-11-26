@@ -51,12 +51,11 @@ static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeS
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-
-    auto loc = ( domain[ 0 ] + domain[ 1 ] ) * 0.5;
+    auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
 
     ret -> state.mu = loc;
-    ret -> state.sigma = std::min( domain[ 1 ].x - domain[ 0 ].x, domain[ 1 ].y - domain[ 0 ].y );
-    ret -> state.coefficient = std::pow( ret -> state.sigma, 1.2 ) * 1e-1;
+    ret -> state.sigma = std::min( domain[ 1 ].x - domain[ 0 ].x, domain[ 1 ].y - domain[ 0 ].y ) / 3.0;
+    ret -> state.coefficient = ( std::rand() % 100 / 100.0 ) * 0.25;
 
     return ret;
 }
@@ -71,8 +70,7 @@ static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNo
         return nullptr;
 
     QuadTreeNodeStruct *root = buildQuadTreeNode( list, AABB );
-    Point2DType mid = ( AABB[ 0 ] + AABB[ 1 ] ) * 0.5;
-
+    Point2DType mid = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5;
 
     AABB2DType nw{ AABB[ 0 ], mid };
     AABB2DType ne{ { { mid.x, AABB[ 0 ].y }, { AABB[ 1 ].x, mid.y } } };
@@ -99,7 +97,8 @@ static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNo
 
 void SurfaceClass::buildDownToDepth( std::size_t depth )
 {
-    treeRoot = buildQuadTreeToDepth( nodeList, curveQuery, curveQuery.AABB, depth );
+    treeRoot = buildQuadTreeToDepth( nodeList, curveQuery,
+                                     curveQuery.AABB, depth );
 }
 
 RealType SurfaceClass::operator()( const Point2DType &point )
