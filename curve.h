@@ -35,7 +35,6 @@ class Curve2DQueriesClass {
     private:
         std::vector< Polyline3DType > curves;
         std::vector< Polyline2DType > projections;
-        AABB2DType AABB;
         RealType gridSize;
         std::size_t gridWidth;
         std::size_t gridHeight;
@@ -45,7 +44,9 @@ class Curve2DQueriesClass {
         RealType bilinearInterpolation( const std::vector< RealType > &grid, const Point2DType &p ) const;
         void buildDistGrid();
         void buildHeightGrid();
+
     public:
+        AABB2DType AABB;
         Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize ) :
             curves( curves ),
             gridSize( gridSize )

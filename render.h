@@ -26,12 +26,20 @@ struct RenderTriangleStruct {
     std::array< RealType, 3 > cols;
 };
 
+struct RenderQuadStruct {
+    /* Convention is counter-clock wise */
+    std::array< Point3DType, 4 > vertices;
+    std::array< RealType, 4 > cols;
+};
+
 std::generator< std::tuple< int, int, RealType, RealType > >
     drawLine( Point3DType p1, Point3DType p2, RealType c1, RealType c2 );
 
 template <typename Extents, typename Layout, typename Accessor>
 void drawTriangle( const RenderTriangleStruct &triangle, 
-                   std::mdspan< PpmPixelStruct, Extents, Layout, Accessor > imgView )
+                   std::mdspan< PpmPixelStruct, Extents, Layout, Accessor > imgView,
+                   RealType strokeColour = -1,
+                   bool fill = true )
 {
     int height = imgView.extent( 0 );
     int width = imgView.extent( 1 );
@@ -52,7 +60,11 @@ void drawTriangle( const RenderTriangleStruct &triangle,
                 bounds[ y ].second = { x, c, z };
             if ( x < 0 || x >= width ) 
                 continue;
-            imgView[ y, x ] = { -1, z + Z_OFFSET };
+            if ( strokeColour < 0 ) {
+                imgView[ y, x ] = { c, z };
+            } else {
+                imgView[ y, x ] = { strokeColour, z + Z_OFFSET };
+            }
         }
 
     };
@@ -60,6 +72,8 @@ void drawTriangle( const RenderTriangleStruct &triangle,
     drawSingleLine( 0, 1 );
     drawSingleLine( 1, 2 );
     drawSingleLine( 2, 0 );
+    if ( !fill )
+        return;
 
     minY = std::clamp( minY, 0, height - 1 );
     maxY = std::clamp( maxY, 0, height - 1 );
@@ -79,5 +93,49 @@ void drawTriangle( const RenderTriangleStruct &triangle,
             imgView[ i, j ] = { c, z };
         }
     }
+}
 
+template <typename Extents, typename Layout, typename Accessor>
+void drawQuad( const RenderQuadStruct &quad, 
+               std::mdspan< PpmPixelStruct, Extents, Layout, Accessor > imgView,
+               RealType strokeColour = -1,
+               bool fill = true )
+{
+    int height = imgView.extent( 0 );
+    int width = imgView.extent( 1 );
+
+    auto drawSingleLine = [&]( int s, int e ) {
+        for ( const auto &[ x, y, c, z ] : drawLine( quad.vertices[ s ],
+                                                     quad.vertices[ e ],
+                                                     quad.cols[ s ],
+                                                     quad.cols[ e ] ) ) {
+            if ( x < 0 || x >= width || y < 0 || y >= height )
+                continue;
+            if ( strokeColour < 0 ) {
+                imgView[ y, x ] = { c, z };
+            } else {
+                imgView[ y, x ] = { strokeColour, z + Z_OFFSET };
+            }
+        }
+    };
+
+    drawSingleLine( 0, 1 );
+    drawSingleLine( 1, 2 );
+    drawSingleLine( 2, 3 );
+    drawSingleLine( 3, 0 );
+    if ( !fill )
+        return;
+
+    RenderTriangleStruct tri0 = {
+        .vertices = { quad.vertices[ 0 ], quad.vertices[ 1 ], quad.vertices[ 2 ] },
+        .cols = { quad.cols[ 0 ], quad.cols[ 1 ], quad.cols[ 2 ] }
+    };
+
+    RenderTriangleStruct tri1 = {
+        .vertices = { quad.vertices[ 2 ], quad.vertices[ 3 ], quad.vertices[ 0 ] },
+        .cols = { quad.cols[ 2 ], quad.cols[ 3 ], quad.cols[ 0 ] }
+    };
+
+    drawTriangle( tri0, imgView, -1, false );
+    drawTriangle( tri1, imgView, -1, false );
 }
