@@ -1,5 +1,5 @@
 CXX := g++
-CXX_FLAGS := -std=c++23 -Wall -Werror -O3 -march=native -I./triangle
+CXX_FLAGS := -std=c++23 -Wall -Werror -O3 -march=native -I./triangle -DUSE_EXACT_CURVE_QUERY
 DEP_FLAGS := -MMD -MP
 LINK_FLAGS :=
 LIBS := ./triangle/triangle.o

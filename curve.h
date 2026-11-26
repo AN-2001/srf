@@ -40,10 +40,16 @@ class Curve2DQueriesClass {
         std::size_t gridHeight;
         std::vector< RealType > distGrid;
         std::vector< RealType > heightGrid;
+        std::vector< Vector2DType > distGradGrid;
+        std::vector< Vector2DType > heightGradGrid;
 
         RealType bilinearInterpolation( const std::vector< RealType > &grid, const Point2DType &p ) const;
+        Vector2DType bilinearInterpolation2D( const std::vector< Vector2DType > &grid, const Point2DType &p ) const;
+
         void buildDistGrid();
         void buildHeightGrid();
+        void buildDistGradGrid();
+        void buildHeightGradGrid();
 
     public:
         AABB2DType AABB;
@@ -58,12 +64,16 @@ class Curve2DQueriesClass {
             gridHeight = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].y - AABB[ 0 ].y ) / gridSize ) + 1 );
             buildDistGrid();
             buildHeightGrid();
+            buildDistGradGrid();
+            buildHeightGradGrid();
         }
         [[nodiscard]] bool isInside( const Point2DType &p ) const;
 
         /* Both approximations use bilinear interpolation, might use bicubic in the future. */
         [[nodiscard]] RealType approxDistToBoundary( const Point2DType &p ) const;
         [[nodiscard]] RealType approxHeightOnClosestBoundary( const Point2DType &p ) const;
+        [[nodiscard]] Vector2DType approxDistToBoundaryGradient( const Point2DType &p ) const;
+        [[nodiscard]] Vector2DType approxHeightOnClosestBoundaryGradient( const Point2DType &p ) const;
 
         /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */
         friend PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,

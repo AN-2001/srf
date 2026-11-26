@@ -42,7 +42,7 @@ int main()
 
     for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i ) {
         auto &p = mesh.vertices[ i ];
-        p.z = srf( p.xy() );
+        p.z = srf( p.xy() ).value;
     }
 
     std::cout << "Built mesh!" << std::endl;

@@ -180,9 +180,19 @@ constexpr RealType computeGaussian( RealType v, RealType mu, RealType sigma )
     return std::exp( -( v - mu ) * ( v - mu ) / ( 2 * sigma * sigma ) );
 }
 
+constexpr RealType computeGaussianDerivative( RealType v, RealType mu, RealType sigma )
+{
+    return -( v - mu ) / ( sigma * sigma ) * computeGaussian( v, mu, sigma );
+}
+
 constexpr RealType computeGaussian( Point2DType v, Point2DType mu, RealType sigma )
 {
     return std::exp( -1 * vector2DdotProduct( v - mu, v - mu ) / ( 2 * sigma * sigma ) );
+}
+
+constexpr Vector2DType computeGaussianGrad( Point2DType v, Point2DType mu, RealType sigma )
+{
+    return -1 * ( v - mu ) * ( 1 / (sigma * sigma ) ) * computeGaussian( v, mu, sigma );
 }
 
 constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &point )
