@@ -10,7 +10,7 @@ struct QuadTreeEvalStruct {
     Vector2DType gradient;
 };
 
-static constexpr RealType INFLUENCE_RADIUS = 3.0;
+static constexpr RealType INFLUENCE_RADIUS = 4.0;
 static constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point );
 static constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point );
 static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *> &list,
@@ -105,7 +105,7 @@ constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point
             if ( !Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
                 continue;
             val.value += influencer -> state.coefficient * computeGaussian( point, influencer -> state.mu, influencer -> state.sigma );
-            val.gradient = influencer -> state.coefficient * computeGaussianGrad( point, influencer -> state.mu, influencer -> state.sigma );
+            val.gradient = val.gradient + influencer -> state.coefficient * computeGaussianGrad( point, influencer -> state.mu, influencer -> state.sigma );
         }
         if ( isInside( root -> ne, point ) )
             root = root -> ne;
@@ -132,11 +132,13 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
+    auto loc = Point2DType{ domain[ 0 ].x + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].x - domain[ 0 ].x ),
+                 domain[ 0 ].y + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].y - domain[ 0 ].y ) };
+
 
     ret -> state.mu = loc;
-    ret -> state.sigma = 0.15 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = 0.5;
+    ret -> state.sigma = 0.67 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    ret -> state.coefficient = ( rand() % 1000 / 1000.0 ) * 0.05;
     ret -> influencerNodes = {};
     return ret;
 }

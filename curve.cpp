@@ -297,7 +297,7 @@ static inline Vector2DType exactDistToBoundaryGradient( const std::vector< Polyl
     if ( minDistSq < EPS * EPS )
         return { 0.0, 0.0 };
 
-    return ( p - closestPoint ) * ( 1.0 / minDistSq );
+    return ( p - closestPoint ) * ( 1.0 / std::sqrt( minDistSq ) );
 }
 
 
