@@ -132,13 +132,19 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    auto loc = Point2DType{ domain[ 0 ].x + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].x - domain[ 0 ].x ),
-                 domain[ 0 ].y + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].y - domain[ 0 ].y ) };
+    // auto loc = Point2DType{ domain[ 0 ].x + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].x - domain[ 0 ].x ),
+    //              domain[ 0 ].y + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].y - domain[ 0 ].y ) };
 
+
+    // ret -> state.mu = loc;
+    // ret -> state.sigma = 0.67 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    // ret -> state.coefficient = ( rand() % 1000 / 1000.0 ) * 0.05;
+    
+    auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
 
     ret -> state.mu = loc;
-    ret -> state.sigma = 0.67 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = ( rand() % 1000 / 1000.0 ) * 0.05;
+    ret -> state.sigma = 0.15 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    ret -> state.coefficient = 0.5;
     ret -> influencerNodes = {};
     return ret;
 }

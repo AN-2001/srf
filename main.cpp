@@ -26,7 +26,6 @@ int main()
 {
     srand( time( NULL ) );
     Polyline3DType curve0;
-    Polyline3DType curve1;
 
     constexpr RealType PI = std::numbers::pi;
 
@@ -37,27 +36,18 @@ int main()
         curve0.emplace_back( 1.2 * cos( t * PI * 2 ), 1.2 * sin( t * PI * 2 ), 0.0 );
     }
 
-    for ( std::size_t i = 0; i <= arcSegments; ++i ) { 
-        RealType t = ( i / 40.0 );
-        curve1.emplace_back( 0.5 * cos( t * PI * 2 ), 0.5 * sin( t * PI * 2 ), 0.1 );
-    }
-
     curve0 = subdivideCurveUsingPlanarDist( curve0, 0.1 );
-    curve1 = subdivideCurveUsingPlanarDist( curve1, 0.1 );
-    Curve2DQueriesClass curveQueries( { curve0, curve1 }, 0.005 );
+    Curve2DQueriesClass curveQueries( { curve0 }, 0.005 );
 
     Polyline2DType projected0 = projectCurve( curve0 );
-    Polyline2DType projected1 = projectCurve( curve1 );
 
-    PointCloudType samples = poissonDiskSampling( curveQueries, 0.05, 40 );
+    PointCloudType samples = poissonDiskSampling( curveQueries, 0.01, 40 );
 
     MeshStruct mesh = meshBuild( projected0, samples,
-            [ &curve0, &curve1 ]( int id, int indx ) {
-                if ( id == 0 )
-                    return curve0[ indx ].z;
-                return curve1[ indx ].z;
+            [ &curve0 ]( int id, int indx ) {
+                return curve0[ indx ].z;
             },
-            { projected1 }, { { 0.0, 0.0 } } );
+            {}, { { 0.0, 0.0 } } );
 
     SurfaceClass srf( curveQueries );
 
@@ -79,6 +69,19 @@ int main()
                      MatRotateY( M_PI / 4.0 ) *
                      MatRotateX( isoX ) * 
                      MatRotateZ( t * M_PI * 2 );
+
+        auto trans0 = MatTranslate( { 400, 400, 0.0 } ) *
+                     MatScale( 200 ) * 
+                     MatRotateZ( isoZ  ) * 
+                     MatRotateY( M_PI / 4.0 ) *
+                     MatRotateX( isoX );
+
+        auto transInverseTranspose = 
+            MatTranspose( MatInvertRotation( MatRotateZ( t * M_PI * 2 ) ) *
+                     MatInvertRotation( MatRotateX( isoX ) ) * 
+                     MatInvertRotation( MatRotateY( M_PI / 4.0 ) ) *
+                     MatInvertRotation( MatRotateZ( isoZ  ) ) * 
+                     MatScale( 1.0 / 200.0 ) );
 
         MeshStruct transformed = trans * mesh;
 
@@ -103,10 +106,16 @@ int main()
             Vector3DType n1 =  vector3Dnormalize( { -g1.x, -g1.y, 1 } );
             Vector3DType n2 =  vector3Dnormalize( { -g2.x, -g2.y, 1 } );
 
-            Point3DType lightPos{ cos( t * PI * 4.0 ), sin( t * PI * 4.0 ), 1.0 };
-            Vector3DType toLight0 = vector3Dnormalize( lightPos - op0 ); 
-            Vector3DType toLight1 = vector3Dnormalize( lightPos - op1 ); 
-            Vector3DType toLight2 = vector3Dnormalize( lightPos - op2 ); 
+            Point3DType lightPos{ 1.0, 1.0, 4.0 };
+            lightPos = trans0 * lightPos;
+
+            n0 = vector3Dnormalize( transInverseTranspose * n0 );
+            n1 = vector3Dnormalize( transInverseTranspose * n1 );
+            n2 = vector3Dnormalize( transInverseTranspose * n2 );
+
+            Vector3DType toLight0 = vector3Dnormalize( lightPos - p0 ); 
+            Vector3DType toLight1 = vector3Dnormalize( lightPos - p1 ); 
+            Vector3DType toLight2 = vector3Dnormalize( lightPos - p2 ); 
 
             RealType c0 = std::max( 0.0, vector3DdotProduct( n0, toLight0 ) );
             RealType c1 = std::max( 0.0, vector3DdotProduct( n1, toLight1 ) );

@@ -74,7 +74,7 @@ struct SurfaceClass {
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
-            buildDownToDepth( 5 );
+            buildDownToDepth( 3 );
     }
 
     ~SurfaceClass()
