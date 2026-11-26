@@ -2,30 +2,91 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
-#include <algorithm>
+#include <cstddef>
+#include <vector>
 
-static constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point )
+static constexpr RealType INFLUENCE_RADIUS = 3.0;
+
+static constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point );
+static constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point );
+static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *> &list,
+                                                        const AABB2DType &domain );
+static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruct *> &list,
+                                                           const Curve2DQueriesClass &curveQuery,
+                                                           const AABB2DType &AABB,
+                                                           std::size_t depth );
+static void buildInfluenceNetworkAux( QuadTreeNodeStruct *root, QuadTreeNodeStruct *node, int depth );
+static void buildInfluenceNetwork( QuadTreeNodeStruct *root );
+static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
+                                   const AABB2DType &AABB,
+                                   std::size_t depth,
+                                   std::vector< QuadTreeNodeStruct *> &ret );
+static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
+                                                                 const AABB2DType &AABB,
+                                                                 std::size_t depth );
+
+void SurfaceClass::buildDownToDepth( std::size_t depth )
+{
+    treeRoot = buildQuadTreeToDepth( nodeList, curveQuery,
+                                     curveQuery.AABB, depth );
+    buildInfluenceNetwork( treeRoot );
+}
+
+RealType SurfaceClass::operator()( const Point2DType &point )
+{
+    RealType funcVal = evalQuadTree( treeRoot, point );
+    RealType dist = curveQuery.approxDistToBoundary( point );
+    RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
+    RealType baseline = curveQuery.approxHeightOnClosestBoundary( point );
+    return funcVal * fallOff + baseline * ( 1 - fallOff );
+}
+
+static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
+                                   const AABB2DType &AABB,
+                                   std::size_t depth,
+                                   std::vector< QuadTreeNodeStruct *> &ret )
+{
+    if ( !root )
+        return;
+    if ( !AABB2DIntersection( root -> state.domain, AABB ) )
+        return;
+    if ( depth == 0 ) {
+        ret.push_back( root );
+        return;
+    }
+
+    AABBRangeQueryAtDepth( root -> ne, AABB, depth - 1, ret );
+    AABBRangeQueryAtDepth( root -> nw, AABB, depth - 1, ret );
+    AABBRangeQueryAtDepth( root -> se, AABB, depth - 1, ret );
+    AABBRangeQueryAtDepth( root -> sw, AABB, depth - 1, ret );
+}
+
+static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
+                                                                 const AABB2DType &AABB,
+                                                                 std::size_t depth )
+{
+    std::vector< QuadTreeNodeStruct *> ret;
+    AABBRangeQueryAtDepth( root, AABB, depth, ret );
+    return ret;
+}
+
+constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point )
 {
     if ( !node )
         return false; 
     return AABB2DPointInside( node -> state.domain, point );
 }
 
-static constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point )
+constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point )
 {
     RealType val = 0.0;
     if ( !isInside( root, point ) )
         return val;
     do {
-        /* Subtle bug here, this assumes that the support of each function is confined within the AABB. */
-        /* To fix this, we need to do the following:                                                    */
-        /* Once a basis function changes( once a node changes ) we calculate its support circle:        */
-        /* we'll take the circle centered around mu with radius 3 * sigma, this should capture most of  */
-        /* the Gaussian's support.                                                                      */
-        /* We then find the AABB of that circle, and then do a range query over the quad tree, we get a */
-        /* bunch of nodes, for each one of those node we store the original node's pointer and use that */
-        /* to capture its influence as we descend down the tree.                                        */
-        val += root -> state.coefficient * computeGaussian( point, root -> state.mu, root -> state.sigma );
+        for ( const auto & influencer : root -> influencerNodes ) {
+            if ( Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
+                val += influencer -> state.coefficient * computeGaussian( point, influencer -> state.mu, influencer -> state.sigma );
+        }
         if ( isInside( root -> ne, point ) )
             root = root -> ne;
         else if ( isInside( root -> nw, point ) )
@@ -40,7 +101,7 @@ static constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DT
     return val;
 }
 
-static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *> &list,
+constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *> &list,
                                                         const AABB2DType &domain )
 {
     QuadTreeNodeStruct *ret = nullptr;
@@ -51,21 +112,23 @@ static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeS
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
+    auto loc = Point2DType( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * ( rand() % 100 ) / 100.0,
+                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * ( rand() % 100 ) / 100.0 );
 
     ret -> state.mu = loc;
-    ret -> state.sigma = std::min( domain[ 1 ].x - domain[ 0 ].x, domain[ 1 ].y - domain[ 0 ].y ) / 3.0;
-    ret -> state.coefficient = ( std::rand() % 100 / 100.0 ) * 0.25;
+    ret -> state.sigma = 0.5 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    ret -> state.coefficient = ( std::rand() % 100 / 100.0 ) * 0.15;
+    ret -> influencerNodes = {};
 
     return ret;
 }
 
-static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruct *> &list,
-                                                           const Curve2DQueriesClass &curveQuery,
-                                                           const AABB2DType &AABB,
-                                                           std::size_t depth )
+
+constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruct *> &list,
+                                                    const Curve2DQueriesClass &curveQuery,
+                                                    const AABB2DType &AABB,
+                                                    std::size_t depth )
 {
-    static bool split = false;
     if ( depth == 0 )
         return nullptr;
 
@@ -77,35 +140,33 @@ static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNo
     AABB2DType sw{ { { AABB[ 0 ].x, mid.y }, { mid.x, AABB[ 1 ].y } } };
     AABB2DType se{ mid, AABB[ 1 ] };
 
-    bool a0Inside = curveQuery.isInside( AABB[ 0 ] );
-    bool a1Inside = curveQuery.isInside( AABB[ 1 ] );
-    bool a2Inside = curveQuery.isInside( { AABB[ 0 ].x, AABB[ 1 ].y }  );
-    bool a3Inside = curveQuery.isInside( { AABB[ 1 ].x, AABB[ 0 ].y } );
 
-    if ( !a0Inside && !a1Inside && !a2Inside && !a3Inside && split ) 
-        return root;
+    root -> nw = buildQuadTreeToDepth( list, curveQuery, nw, depth - 1 );
+    root -> ne = buildQuadTreeToDepth( list, curveQuery, ne, depth - 1 );
+    root -> sw = buildQuadTreeToDepth( list, curveQuery, sw, depth - 1 );
+    root -> se = buildQuadTreeToDepth( list, curveQuery, se, depth - 1 );
 
-    if ( !a0Inside || !a1Inside || !a2Inside || !a3Inside ) {
-        root -> nw = buildQuadTreeToDepth( list, curveQuery, nw, depth - 1 );
-        root -> ne = buildQuadTreeToDepth( list, curveQuery, ne, depth - 1 );
-        root -> sw = buildQuadTreeToDepth( list, curveQuery, sw, depth - 1 );
-        root -> se = buildQuadTreeToDepth( list, curveQuery, se, depth - 1 );
-        split = true;
-    }
     return root;
 }
 
-void SurfaceClass::buildDownToDepth( std::size_t depth )
+void buildInfluenceNetworkAux( QuadTreeNodeStruct *root, QuadTreeNodeStruct *node, int depth )
 {
-    treeRoot = buildQuadTreeToDepth( nodeList, curveQuery,
-                                     curveQuery.AABB, depth );
+    if ( !node )
+        return;
+
+    CircleType circleOfInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
+    AABB2DType AABB = computeAABB( circleOfInfluence );
+    for ( auto *n : AABBRangeQueryAtDepth( root, AABB, depth ) )
+        n -> influencerNodes.push_back( node );
+    buildInfluenceNetworkAux( root, node -> ne, depth + 1 );
+    buildInfluenceNetworkAux( root, node -> nw, depth + 1 );
+    buildInfluenceNetworkAux( root, node -> se, depth + 1 );
+    buildInfluenceNetworkAux( root, node -> sw, depth + 1 );
 }
 
-RealType SurfaceClass::operator()( const Point2DType &point )
+void buildInfluenceNetwork( QuadTreeNodeStruct *root )
 {
-    RealType funcVal = evalQuadTree( treeRoot, point );
-    RealType dist = curveQuery.approxDistToBoundary( point );
-    RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
-    RealType baseline = curveQuery.approxHeightOnClosestBoundary( point );
-    return funcVal * fallOff + baseline * ( 1 - fallOff );
+    if ( !root )
+        return;
+    buildInfluenceNetworkAux( root, root, 0 );
 }

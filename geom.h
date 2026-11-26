@@ -192,13 +192,13 @@ constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &poi
            point.y > AABB[ 0 ].y && point.y <= AABB[ 1 ].y;
 }
 
-consteval AABB2DType computeAABB( const CircleType &circ )
+constexpr AABB2DType computeAABB( const CircleType &circ )
 {
-    return { circ.center + Vector2DType{ -circ.r, circ.r },
-             circ.center + Vector2DType{  circ.r, -circ.r } };
+    return { circ.center + Vector2DType{ -circ.r, -circ.r },
+             circ.center + Vector2DType{  circ.r, circ.r } };
 }
 
-constexpr bool AABB2DIntersectoin( const AABB2DType &box0,
+constexpr bool AABB2DIntersection( const AABB2DType &box0,
                                    const AABB2DType &box1 )
 {
     /* Both intervals must intersect. */
@@ -206,22 +206,25 @@ constexpr bool AABB2DIntersectoin( const AABB2DType &box0,
     static constexpr auto
         intervalIntersection = []( RealType a, RealType b,
                                    RealType c, RealType d ) {
-            return ( a > c && a <= d ) ||
-                   ( b > c && b <= d ) ||
-                   ( c > a && c <= b ) ||
-                   ( d > a && d <= b );
-    };
+            return a < d && c < b;
+        };
 
     return intervalIntersection( box0[ 0 ].x, box0[ 1 ].x,
                                  box1[ 0 ].x, box1[ 1 ].x ) &&
            intervalIntersection( box0[ 0 ].y, box0[ 1 ].y,
                                  box1[ 0 ].y, box1[ 1 ].y );
 }
+
 constexpr Quad3DType AABB2DToQuad( const AABB2DType &AABB,
                                    RealType z )
 {
 
     return { Point3DType{ AABB[ 0 ].x, AABB[ 0 ].y, z },
-             Vector3DType{ AABB[ 1 ].x - AABB[ 0 ].x, 0.0, z },
-             Vector3DType{ 0.0, AABB[ 1 ].y - AABB[ 0 ].y, z }, };
+             Vector3DType{ AABB[ 1 ].x - AABB[ 0 ].x, 0.0, 0.0 },
+             Vector3DType{ 0.0, AABB[ 1 ].y - AABB[ 0 ].y, 0.0 }, };
+}
+
+constexpr bool Point2DInCircle( const Point2DType &p, const CircleType &c ) 
+{
+    return vector2Dlen( p - c.center ) < c.r;
 }

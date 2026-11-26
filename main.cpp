@@ -26,11 +26,11 @@ int main()
     }
 
     curve0 = subdivideCurveUsingPlanarDist( curve0, 0.1 );
-    Curve2DQueriesClass curveQueries( { curve0  }, 0.005 );
+    Curve2DQueriesClass curveQueries( { curve0 }, 0.005 );
 
     Polyline2DType projected0 = projectCurve( curve0 );
-    std::vector< Polyline2DType > curves = { projected0 };
-    PointCloudType samples = uniformSampling( curveQueries, 40 );
+
+    PointCloudType samples = poissonDiskSampling( curveQueries, 0.05, 40 );
 
     MeshStruct mesh = meshBuild( projected0, samples,
             [ &curve0 ]( int id, int indx ) {
@@ -46,12 +46,6 @@ int main()
     }
 
     std::cout << "Built mesh!" << std::endl;
-
-    MeshStruct transformed = MatTranslate( { 400, 400, 0.0 } ) *
-                                MatScale( 200 ) *
-                                mesh;
-    // AABB3DType AABB = computeAABB( transformed );
-
     for ( std::size_t i = 0; i < 200; ++i ) {
         RealType t = ( i / 200.0 );
         
@@ -59,7 +53,7 @@ int main()
         constexpr RealType isoZ = -std::atan( 1.0 / std::sqrt( 2.0 ) );
         
         auto trans = MatTranslate( { 400, 400, 0.0 } ) *
-                     MatScale( 200 ) *
+                     MatScale( 200 ) * 
                      MatRotateZ( isoZ  ) * 
                      MatRotateY( M_PI / 4.0 ) *
                      MatRotateX( isoX ) * 
@@ -67,7 +61,7 @@ int main()
 
         MeshStruct transformed = trans * mesh;
 
-        PpmImgClass< 400, 400 > img;
+        PpmImgClass< 800, 800 > img;
         AABB3DType AABB = computeAABB( mesh );
 
         for ( const auto &[ t1, t2, t3 ] : transformed.triangles ) {
@@ -80,7 +74,7 @@ int main()
                 .cols = { ( mesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                           ( mesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                           ( mesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
-            drawTriangle( tri, img.getView() );
+            drawTriangle( tri, img.getView(), 0.0 );
         }
 
         srf.render( img.getView(), trans );

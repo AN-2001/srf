@@ -35,6 +35,7 @@
 #include "geom.h"
 #include "render.h"
 #include <list>
+#include <vector>
 
 struct QuadTreeNodeStruct;
 
@@ -49,9 +50,10 @@ struct StateComponentStruct {
 
 /* Inspired by the Quad Tree presented in De Berg et al                       */
 struct QuadTreeNodeStruct {
-    struct StateComponentStruct state;
+    StateComponentStruct state;
     QuadTreeNodeStruct *ne, *nw, *sw, *se;
     QuadTreeListIter listIter;
+    std::vector< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
 };
 
 struct SurfaceClass {
@@ -67,7 +69,7 @@ struct SurfaceClass {
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
-            buildDownToDepth( 8 );
+            buildDownToDepth( 6 );
     }
 
     ~SurfaceClass()
@@ -82,7 +84,7 @@ struct SurfaceClass {
     {
         for ( const auto &iter : nodeList ) {
             auto &domain = iter -> state.domain;
-            Quad3DType quad = trans * AABB2DToQuad( domain, 0.0 );
+            Quad3DType quad = trans * AABB2DToQuad( domain, -0.5 );
             RenderQuadStruct q{ 
                 .vertices = { quad.topLeft + quad.v1 + quad.v2,
                               quad.topLeft + quad.v1, 
@@ -90,7 +92,7 @@ struct SurfaceClass {
                               quad.topLeft + quad.v2 },
                 .cols = { 0.0, 0.0, 0.0, 0.0 }
             };
-            drawQuad( q, ppmView, 0.5, false );
+            drawQuad( q, ppmView, 1.0, false );
         }
 
     }
