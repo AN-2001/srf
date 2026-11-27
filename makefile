@@ -1,24 +1,31 @@
 CXX := g++
-CXX_FLAGS := -std=c++23 -Wall -Werror -O3 -march=native -I./triangle
+CXX_FLAGS :=  -std=c++23 -Wall -Werror -O3 -march=native -I./triangle -fPIC $(shell python3 -m pybind11 --includes)  
 DEP_FLAGS := -MMD -MP
-LINK_FLAGS :=
-LIBS := ./triangle/triangle.o
+LINK_FLAGS := -shared
+TRIANGLE = ./triangle/triangle.o
+LIBS := -lm $(TRIANGLE)
 OBJ := ./artifacts/geom.o ./artifacts/sampler.o ./artifacts/curve.o \
 	   ./artifacts/render.o ./artifacts/mesh.o ./artifacts/annealing.o \
-	   ./artifacts/surface.o ./artifacts/main.o
+	   ./artifacts/surface.o ./artifacts/bindings.o
 DEP := $(OBJ:.o=.d)
-TARGET := srf
+TARGET := ./artifacts/libSrf$(shell python3 -m pybind11 --extension-suffix)
 
-all: $(OBJ)
+all: $(TRIANGLE) $(TARGET)
+
+$(TARGET): $(OBJ)
 	$(CXX) $(LINK_FLAGS) $(LIBS) $(OBJ) -o $(TARGET)
+	PYTHONPATH=./artifacts stubgen -m libSrf -o ./artifacts
 
 ./artifacts/%.o: %.cpp
 	@mkdir -p ./artifacts
 	$(CXX) -c $(CXX_FLAGS) $(DEP_FLAGS) $< -o $@
+
+$(TRIANGLE):
+	make -C ./triangle trilibrary
 
 -include $(DEP)
 
 .PHONY: all clean
 
 clean:
-	rm -rf ./artifacts $(TARGET)
+	rm -rf ./artifacts

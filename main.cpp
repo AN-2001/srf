@@ -30,7 +30,11 @@ int main()
 
     Polyline2DType projected0 = projectCurve( curve0 );
 
+<<<<<<< Updated upstream
     PointCloudType samples = poissonDiskSampling( curveQueries, 0.05, 40 );
+=======
+    PointCloudType samples = poissonDiskSampling( curveQueries, 0.1, 40 );
+>>>>>>> Stashed changes
 
     MeshStruct mesh = meshBuild( projected0, samples,
             [ &curve0 ]( int id, int indx ) {
@@ -71,10 +75,19 @@ int main()
 
             RenderTriangleStruct tri{
                 .vertices = { p0, p1, p2 },
+<<<<<<< Updated upstream
                 .cols = { ( mesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                           ( mesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                           ( mesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
             drawTriangle( tri, img.getView(), 0.0 );
+=======
+                // .cols = { ( mesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
+                //           ( mesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
+                //           ( mesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
+
+                .cols = { c0, c1, c2 } };
+            drawTriangle( tri, img.getView(), 1.0 );
+>>>>>>> Stashed changes
         }
 
         srf.render( img.getView(), trans );
