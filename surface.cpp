@@ -5,10 +5,14 @@
 #include <cstddef>
 #include <vector>
 
-static constexpr RealType INFLUENCE_RADIUS = 3.0;
+struct QuadTreeEvalStruct {
+    RealType value;
+    Vector2DType gradient;
+};
 
+static constexpr RealType INFLUENCE_RADIUS = 4.0;
 static constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point );
-static constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point );
+static constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point );
 static constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *> &list,
                                                         const AABB2DType &domain );
 static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruct *> &list,
@@ -32,13 +36,27 @@ void SurfaceClass::buildDownToDepth( std::size_t depth )
     buildInfluenceNetwork( treeRoot );
 }
 
-RealType SurfaceClass::operator()( const Point2DType &point )
+SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
 {
-    RealType funcVal = evalQuadTree( treeRoot, point );
+    QuadTreeEvalStruct funcVal = evalQuadTree( treeRoot, point );
     RealType dist = curveQuery.approxDistToBoundary( point );
+    Vector2DType distGrad = curveQuery.approxDistToBoundaryGradient( point );
+
     RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
+    Vector2DType fallOffGrad = distGrad * ( -computeGaussianDerivative( dist, 0.0, 0.05 ) );
+
     RealType baseline = curveQuery.approxHeightOnClosestBoundary( point );
-    return funcVal * fallOff + baseline * ( 1 - fallOff );
+
+    Vector2DType baselineGrad = curveQuery.approxHeightOnClosestBoundaryGradient( point );
+
+    SurfaceEvalStruct ret;
+
+    ret.value = baseline + ( funcVal.value - baseline ) * fallOff;
+    ret.gradient = baselineGrad +
+                  ( funcVal.gradient - baselineGrad ) * fallOff +
+                  ( funcVal.value - baseline ) * fallOffGrad;
+
+    return ret;
 }
 
 static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
@@ -77,15 +95,17 @@ constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point )
     return AABB2DPointInside( node -> state.domain, point );
 }
 
-constexpr RealType evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point )
+constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point )
 {
-    RealType val = 0.0;
+    QuadTreeEvalStruct val{ 0.0, { 0.0, 0.0 } };
     if ( !isInside( root, point ) )
         return val;
     do {
         for ( const auto & influencer : root -> influencerNodes ) {
-            if ( Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
-                val += influencer -> state.coefficient * computeGaussian( point, influencer -> state.mu, influencer -> state.sigma );
+            if ( !Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
+                continue;
+            val.value += influencer -> state.coefficient * computeGaussian( point, influencer -> state.mu, influencer -> state.sigma );
+            val.gradient = val.gradient + influencer -> state.coefficient * computeGaussianGrad( point, influencer -> state.mu, influencer -> state.sigma );
         }
         if ( isInside( root -> ne, point ) )
             root = root -> ne;
@@ -112,17 +132,22 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    auto loc = Point2DType( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * ( rand() % 100 ) / 100.0,
-                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * ( rand() % 100 ) / 100.0 );
+    // auto loc = Point2DType{ domain[ 0 ].x + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].x - domain[ 0 ].x ),
+    //              domain[ 0 ].y + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].y - domain[ 0 ].y ) };
+
+
+    // ret -> state.mu = loc;
+    // ret -> state.sigma = 0.67 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    // ret -> state.coefficient = ( rand() % 1000 / 1000.0 ) * 0.05;
+    
+    auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
 
     ret -> state.mu = loc;
-    ret -> state.sigma = 0.5 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = ( std::rand() % 100 / 100.0 ) * 0.15;
+    ret -> state.sigma = 0.15 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    ret -> state.coefficient = 0.5;
     ret -> influencerNodes = {};
-
     return ret;
 }
-
 
 constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruct *> &list,
                                                     const Curve2DQueriesClass &curveQuery,

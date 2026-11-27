@@ -57,6 +57,11 @@ struct QuadTreeNodeStruct {
     std::vector< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
 };
 
+struct SurfaceEvalStruct {
+    RealType value;
+    Vector2DType gradient;
+};
+
 struct SurfaceClass {
     private:
         Curve2DQueriesClass curveQuery;
@@ -76,7 +81,7 @@ struct SurfaceClass {
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
-            buildDownToDepth( 6 );
+            buildDownToDepth( 3 );
     }
 
     SurfaceClass( const SurfaceClass &other ) = delete;
@@ -105,7 +110,7 @@ struct SurfaceClass {
             delete iter;
     }
 
-    RealType operator()( const Point2DType &point );
+    SurfaceEvalStruct operator()( const Point2DType &point );
     void render( auto ppmView, auto &trans )
     {
         for ( const auto &iter : nodeList ) {
@@ -122,6 +127,5 @@ struct SurfaceClass {
         }
 
     }
-
 
 };

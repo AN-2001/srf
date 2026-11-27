@@ -126,8 +126,9 @@ MatType MatTranspose( const MatType &mat )
 {
     MatType ret;
     for ( std::size_t i = 0; i < 4; ++i )
-        for ( std::size_t j = 0; j != i; ++j )
-            ret[ i ][ j ] = mat[ j ][ i ];
+        for ( std::size_t j = 0; j < 4; ++j )
+            ret[i][j] = mat[j][i];
+
     return ret;
 }
 

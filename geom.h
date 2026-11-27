@@ -170,9 +170,24 @@ constexpr Vector3DType operator-( const Point3DType &p1, const Point3DType &p2 )
     return { p1.x - p2.x, p1.y - p2.y, p1.z - p2.z };
 }
 
+constexpr RealType vector3DdotProduct( const Vector3DType &v0, const Vector3DType &v1 )
+{
+    return v0.x * v1.x + v0.y * v1.y + v0.z * v1.z;
+}
+
+
 constexpr RealType vector3Dlen( const Vector3DType &v )
 {
-    return std::sqrt( v.x * v.x + v.y * v.y + v.z * v.z );
+    return std::sqrt( vector3DdotProduct( v, v ) );
+}
+
+constexpr Vector3DType vector3Dnormalize( const Vector3DType &v )
+{
+    RealType len = vector3DdotProduct( v, v );
+    if ( len < EPS * EPS )
+        return { 0.0, 0.0, 0.0 };
+
+    return v * ( 1.0 / len );
 }
 
 constexpr RealType computeGaussian( RealType v, RealType mu, RealType sigma )
@@ -180,9 +195,19 @@ constexpr RealType computeGaussian( RealType v, RealType mu, RealType sigma )
     return std::exp( -( v - mu ) * ( v - mu ) / ( 2 * sigma * sigma ) );
 }
 
+constexpr RealType computeGaussianDerivative( RealType v, RealType mu, RealType sigma )
+{
+    return -( v - mu ) / ( sigma * sigma ) * computeGaussian( v, mu, sigma );
+}
+
 constexpr RealType computeGaussian( Point2DType v, Point2DType mu, RealType sigma )
 {
     return std::exp( -1 * vector2DdotProduct( v - mu, v - mu ) / ( 2 * sigma * sigma ) );
+}
+
+constexpr Vector2DType computeGaussianGrad( Point2DType v, Point2DType mu, RealType sigma )
+{
+    return -1 * ( v - mu ) * ( 1 / (sigma * sigma ) ) * computeGaussian( v, mu, sigma );
 }
 
 constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &point )
