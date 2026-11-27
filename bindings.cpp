@@ -151,6 +151,38 @@ struct type_caster<Point3DType>
     }
 };
 
+template <>
+struct type_caster<Point2DType>
+{
+    PYBIND11_TYPE_CASTER( Point2DType, const_name("Point2DType") );
+
+    bool load(handle src, bool)
+    {
+        if (!py::isinstance<py::sequence>(src))
+            return false;
+
+        py::sequence seq = py::reinterpret_borrow<py::sequence>(src);
+
+        if (seq.size() != 2)
+            return false;
+
+        value = Point2DType{
+            py::cast<RealType>(seq[0]),
+            py::cast<RealType>(seq[1])
+        };
+
+        return true;
+    }
+
+    static handle cast(
+        const Point2DType& src,
+        return_value_policy,
+        handle)
+    {
+        return py::make_tuple( src.x, src.y ).release();
+    }
+};
+
 }
 
 PYBIND11_MAKE_OPAQUE(MatType);
