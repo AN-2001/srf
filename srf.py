@@ -1,7 +1,19 @@
 import artifacts.libSrf as libSrf
 import math
+from PIL import Image
+import os
 
-obj = libSrf.LibSrfClass( 0.1, 0.05, 0.005 )
+def ppm_to_png( ppm_file ):
+    png_file = os.path.splitext(ppm_file)[0] + ".png"
+
+    with Image.open(ppm_file) as img:
+        img.save(png_file, "PNG")
+
+    os.remove(ppm_file)
+
+    return png_file
+
+srf = libSrf.LibSrfClass( 0.1, 0.05, 0.005 )
 
 polyline = [
         (  1.0,  1.0, 0.0 ),
@@ -10,8 +22,8 @@ polyline = [
         ( -1.0,  1.0, 0.0 ),
     ]
 
-obj.setBoundary( polyline )
-obj.prepare()
+srf.setBoundary( polyline )
+srf.prepare()
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -23,4 +35,5 @@ trans = (
         libSrf.MatRotateY( math.pi / 4.0 ) @
         libSrf.MatRotateX( isoX ) 
        )
-obj.render( "output.ppm", trans, -1.0, True )
+srf.render( "output.ppm", trans, -1.0, True )
+ppm_to_png( "output.ppm" )
