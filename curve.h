@@ -47,6 +47,8 @@ class Curve2DQueriesClass {
 
     public:
         AABB2DType AABB;
+        Curve2DQueriesClass() = default;
+
         Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize ) :
             curves( curves ),
             gridSize( gridSize )
@@ -59,11 +61,28 @@ class Curve2DQueriesClass {
             buildDistGrid();
             buildHeightGrid();
         }
+
+        Curve2DQueriesClass( const Curve2DQueriesClass &other ) = default;
+        Curve2DQueriesClass &operator=( const Curve2DQueriesClass &other ) = default;
+        Curve2DQueriesClass( Curve2DQueriesClass &&other ) = default;
+        Curve2DQueriesClass &operator=( Curve2DQueriesClass &&other ) = default;
+        ~Curve2DQueriesClass() = default;
+
         [[nodiscard]] bool isInside( const Point2DType &p ) const;
 
         /* Both approximations use bilinear interpolation, might use bicubic in the future. */
         [[nodiscard]] RealType approxDistToBoundary( const Point2DType &p ) const;
         [[nodiscard]] RealType approxHeightOnClosestBoundary( const Point2DType &p ) const;
+
+        [[nodiscard]] Point3DType sampleCurve( std::size_t id, std::size_t indx ) const 
+        {
+            return curves[ id ][ indx ];
+        }
+
+        [[nodiscard]] std::vector< Polyline2DType > &getProjections()
+        {
+            return projections;
+        }
 
         /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */
         friend PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,

@@ -35,6 +35,7 @@
 #include "geom.h"
 #include "render.h"
 #include <list>
+#include <utility>
 #include <vector>
 
 struct QuadTreeNodeStruct;
@@ -65,11 +66,36 @@ struct SurfaceClass {
     void buildDownToDepth( std::size_t depth );
 
     public:
+    SurfaceClass() :
+        curveQuery{},
+        treeRoot( nullptr ),
+        nodeList()
+    {}
+
     SurfaceClass( const Curve2DQueriesClass &curveQuery ) :
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
             buildDownToDepth( 6 );
+    }
+
+    SurfaceClass( const SurfaceClass &other ) = delete;
+    SurfaceClass &operator=( const SurfaceClass &other ) = delete;
+
+    SurfaceClass( SurfaceClass &&other ) :
+        curveQuery( std::move( other.curveQuery ) ),
+        treeRoot( std::exchange( other.treeRoot, nullptr ) ),
+        nodeList( std::move( other.nodeList ) )
+    {}
+
+    SurfaceClass &operator=( SurfaceClass &&other )
+    {
+        if ( this == &other )
+            return *this;
+        curveQuery = std::move( other.curveQuery );
+        treeRoot = std::exchange( other.treeRoot, nullptr );
+        nodeList = std::move( other.nodeList );
+        return *this;
     }
 
     ~SurfaceClass()

@@ -1,5 +1,5 @@
 CXX := g++
-CXX_FLAGS :=  -std=c++23 -Wall -Werror -O3 -march=native -I./triangle -fPIC $(shell python3 -m pybind11 --includes)  
+CXX_FLAGS :=  -O3 -std=c++23 -Wall -Werror -march=native -I./triangle -fPIC $(shell python3 -m pybind11 --includes)  
 DEP_FLAGS := -MMD -MP
 LINK_FLAGS := -shared
 TRIANGLE = ./triangle/triangle.o
