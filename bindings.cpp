@@ -76,10 +76,10 @@ class LibSrfClass
             srf = SurfaceClass( query );
             buildMesh();
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
-                mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() );
+                mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
         }
 
-        void render( const std::string &file, const MatType &transform )
+        void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )
         {
             PpmImgClass< 400, 400 > img;
 
@@ -97,19 +97,21 @@ class LibSrfClass
                     .cols = { ( mesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                               ( mesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
                               ( mesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
-                drawTriangle( tri, img.getView(), 0.0 );
+                drawTriangle( tri, img.getView(), strokeColour );
             }
-
+            if ( drawQuadTree )
+                srf.render( img.getView(), transform );
             std::ofstream output( file );
             output << img;
         }
 
-        void render( const std::string &fileFormat, const std::vector< MatType > &frameTransforms )
+        void render( const std::string &fileFormat, const std::vector< MatType > &frameTransforms ,
+                     RealType strokeColour = -1, bool drawQuadTree = false )
         {
             for ( std::size_t i = 0; i < frameTransforms.size(); ++i ) {
                 char buff[ 1024 ];
                 std::sprintf( buff, fileFormat.c_str(), i );
-                render( std::string( buff ), frameTransforms[ i ] );
+                render( std::string( buff ), frameTransforms[ i ], strokeColour, drawQuadTree );
             }
         }
 };
@@ -182,12 +184,20 @@ PYBIND11_MODULE( libSrf, m ) {
         ).
         def(
             "render",
-            py::overload_cast< const std::string&, const MatType& >( &LibSrfClass::render ),
+            py::overload_cast< const std::string&, const MatType&, RealType, bool >( &LibSrfClass::render ),
+            py::arg( "filename" ),
+            py::arg( "transform" ),
+            py::arg( "strokeColour" ) = -1,
+            py::arg( "drawQuadTree" ) = false,
             "Render a single frame given a transform, only PPM files are currently supported."
         ).
         def(
             "render",
-            py::overload_cast< const std::string&, const std::vector< MatType >& >( &LibSrfClass::render ),
+            py::overload_cast< const std::string&, const std::vector< MatType >&, RealType, bool >( &LibSrfClass::render ),
+            py::arg( "filename" ),
+            py::arg( "transform" ),
+            py::arg( "strokeColour" ) = -1,
+            py::arg( "drawQuadTree" ) = false,
             "Render multiple frames given a sequence of transforms, numbering is automatic. Only PPMs files are currently supported."
         );
     py::class_<MatType>(m, "MatType")

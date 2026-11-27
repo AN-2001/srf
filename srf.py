@@ -23,4 +23,4 @@ trans = (
         libSrf.MatRotateY( math.pi / 4.0 ) @
         libSrf.MatRotateX( isoX ) 
        )
-obj.render( "output.ppm", trans )
+obj.render( "output.ppm", trans, -1.0, True )
