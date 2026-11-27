@@ -3,12 +3,6 @@ import math
 from PIL import Image
 import os
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-obj = libSrf.LibSrfClass( 0.1, 0.05, 0.005 )
-=======
-=======
->>>>>>> master
 def ppm_to_png( ppm_file ):
     png_file = os.path.splitext(ppm_file)[0] + ".png"
 
@@ -19,12 +13,7 @@ def ppm_to_png( ppm_file ):
 
     return png_file
 
-<<<<<<< HEAD
 srf = libSrf.LibSrfClass( 0.1, 0.02, 0.005 )
->>>>>>> Stashed changes
-=======
-srf = libSrf.LibSrfClass( 0.1, 0.05, 0.005 )
->>>>>>> master
 
 polyline = [
         (  1.0,  1.0, 0.0 ),
@@ -33,11 +22,6 @@ polyline = [
         ( -1.0,  1.0, 0.0 ),
     ]
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-obj.setBoundary( polyline )
-obj.prepare()
-=======
 hole = [
         (  0.1,  0.1, 0.0 ),
         (  0.1, -0.1, 0.0 ),
@@ -48,11 +32,7 @@ hole = [
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 srf.prepare()
->>>>>>> Stashed changes
-=======
-srf.setBoundary( polyline )
 srf.prepare()
->>>>>>> master
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
