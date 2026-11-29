@@ -10,7 +10,6 @@ The project also implements a basic 3D renderer that outputs to PPM files, it al
 the mesh and any underlying geometric objects.
 
 # Goals
-* Build the annealing strategy.
 * Write unit/integration tests.
 * Plot graphs for convergence/comparison against known results.
 * Provide basic examples.
