@@ -11,6 +11,9 @@ the mesh and any underlying geometric objects.
 
 # Goals
 * Build the annealing strategy.
+* Write unit/integration tests.
+* Plot graphs for convergence/comparison against known results.
+* Provide basic examples.
 
 # References
 * Triangle by Shewchuck Et Al.
