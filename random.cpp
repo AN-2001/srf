@@ -1,4 +1,5 @@
 #include "random.h"
+#include <cassert>
 #include <random>
 
 // static std::random_device rd{};
@@ -37,6 +38,7 @@ Vector2DType uniformUnitSquareSampler()
 
 std::size_t uniformIntegerSample( std::size_t n )
 {
-    std::uniform_int_distribution< std::size_t > dist( 0, n + 1 );
+    assert( n > 0 );
+    std::uniform_int_distribution< std::size_t > dist( 0, n - 1 );
     return dist( gen );
 }
