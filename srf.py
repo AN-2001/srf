@@ -51,9 +51,9 @@ for i in range( 256 ):
 srf.setBoundary( polyline )
 # srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( 6, 6 )
+srf.setPoissonDiskSampling( 0.01, 40 )
 
-srf.prepare( 8, 0.1 )
+srf.prepare( 3, 0.1 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -65,5 +65,5 @@ trans = (
          libSrf.MatRotateX( isoX )
        )
 
-srf.render( "output/output.ppm", trans, -1.0, False )
+srf.render( "output/output.ppm", trans, -1.0, True )
 convert_ppm_to_png( './output' )
