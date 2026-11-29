@@ -342,12 +342,13 @@ PYBIND11_MODULE( libSrf, m ) {
             return a * b;
         });
     m.def("MatIdentity", &MatIdentity);
-    m.def("MatZereo", &MatZero);
+    m.def("MatZero", &MatZero);
     m.def("MatScale", py::overload_cast<RealType>(&MatScale));
     m.def("MatRotateX", &MatRotateX);
     m.def("MatRotateY", &MatRotateY);
     m.def("MatRotateZ", &MatRotateZ);
     m.def("MatReflect", &MatReflect);
+    m.def("MatInvertRotation", &MatInvertRotation);
     m.def("MatTranslate", &MatTranslate);
     m.def("MatTranspose", &MatTranspose);
     m.def( "RGB", &ColorStruct::RGB );
