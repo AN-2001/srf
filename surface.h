@@ -52,7 +52,7 @@ struct StateComponentStruct {
 /* Inspired by the Quad Tree presented in De Berg et al                       */
 struct QuadTreeNodeStruct {
     StateComponentStruct state;
-    QuadTreeNodeStruct *ne, *nw, *sw, *se;
+    QuadTreeNodeStruct *parent, *ne, *nw, *sw, *se;
     QuadTreeListIter listIter;
     std::vector< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
 };
@@ -77,11 +77,11 @@ struct SurfaceClass {
         nodeList()
     {}
 
-    SurfaceClass( const Curve2DQueriesClass &curveQuery ) :
+    SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth ) :
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
-            buildDownToDepth( 10 );
+            buildDownToDepth( maxDepth );
     }
 
     SurfaceClass( const SurfaceClass &other ) = delete;
@@ -116,20 +116,7 @@ struct SurfaceClass {
         for ( const auto &iter : nodeList ) {
             auto &domain = iter -> state.domain;
 
-            std::array< Point2DType, 4 > corners = {
-                domain[ 0 ],
-                { domain[ 1 ].x, domain[ 0 ].y },
-                domain[ 1 ],
-                { domain[ 0 ].x, domain[ 1 ].y }
-            };
-
-            if ( !curveQuery.isInside( corners[ 0 ] ) ||
-                 !curveQuery.isInside( corners[ 1 ] ) ||
-                 !curveQuery.isInside( corners[ 2 ] ) ||
-                 !curveQuery.isInside( corners[ 3 ] ) )
-                 continue;
-
-            Quad3DType quad = trans * AABB2DToQuad( domain, -0.5 );
+            Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
             RenderQuadStruct q{ 
                 .vertices = { quad.topLeft + quad.v1 + quad.v2,
                               quad.topLeft + quad.v1, 
@@ -141,5 +128,49 @@ struct SurfaceClass {
         }
 
     }
+
+        class ConstIterator {
+        private:
+            std::list< QuadTreeNodeStruct * >::const_iterator iter;
+
+        public:
+            using iterator_category = std::forward_iterator_tag;
+            using value_type = QuadTreeNodeStruct;
+            using difference_type = std::ptrdiff_t;
+            using pointer = const QuadTreeNodeStruct *;
+            using reference = const QuadTreeNodeStruct &;
+
+            ConstIterator( std::list< QuadTreeNodeStruct * >::const_iterator iter )
+                : iter( iter ) {}
+
+            reference operator*() const { return **iter; }
+            pointer operator->() const { return *iter; }
+
+            ConstIterator &operator++()
+            {
+                ++iter;
+                return *this;
+            }
+
+            ConstIterator operator++( int )
+            {
+                ConstIterator temp = *this;
+                ++( *this );
+                return temp;
+            }
+
+            bool operator==( const ConstIterator &other ) const
+            {
+                return iter == other.iter;
+            }
+
+            bool operator!=( const ConstIterator &other ) const
+            {
+                return !( *this == other );
+            }
+    };
+
+    ConstIterator begin() const { return ConstIterator( nodeList.begin() ); }
+    ConstIterator end() const { return ConstIterator( nodeList.end() ); }
 
 };

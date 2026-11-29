@@ -7,6 +7,7 @@
 #include <mdspan>
 #include <random>
 #include <stack>
+#include <unordered_set>
 #include <vector>
 
 static std::random_device rd{};
@@ -31,7 +32,7 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
     PointCloudType ret;
     const RealType gridSize = r / std::sqrt( 2 );
     std::size_t gridHeight = std::ceil( ( query.AABB[ 1 ].y - query.AABB[ 0 ].y  ) / gridSize );
-    std::size_t gridWidth = std::ceil( ( query.AABB[ 1 ].y - query.AABB[ 0 ].y  ) / gridSize );
+    std::size_t gridWidth = std::ceil( ( query.AABB[ 1 ].x - query.AABB[ 0 ].x  ) / gridSize );
 
     std::vector< char > backgroundFlags( gridHeight * gridWidth, 0 );
     std::vector< Point2DType > backgroundGrid( gridHeight * gridWidth );
@@ -106,11 +107,82 @@ PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gr
         for ( std::size_t j = 0; j < numPointsX; ++j ) {
             Vector2DType v( j * distX + offset, i * distY );
             Point2DType p = query.AABB[ 0 ] + v;
-            if ( query.approxDistToBoundary( p ) < EPS )
+            if ( query.approxDistToBoundary( p ) < 1e-3 )
                 continue;
             if ( !query.isInside( p ) )
                 continue;
             ret.push_back( p );
+        }
+    }
+    return ret;
+}
+
+struct PointHash {
+    RealType cellSize;
+
+    std::size_t operator()( const Point2DType &p ) const
+    {
+        const auto x = static_cast<std::int64_t>(
+            std::floor( p.x / cellSize )
+        );
+        const auto y = static_cast<std::int64_t>(
+            std::floor( p.y / cellSize )
+        );
+
+        auto hx = std::hash<std::int64_t>{}( x );
+        auto hy = std::hash<std::int64_t>{}( y );
+
+        return hx ^ ( hy + 0x9e3779b9 + ( hx << 6 ) + ( hx >> 2 ) );
+    }
+};
+
+struct PointEqual {
+    RealType cellSize;
+
+    bool operator()( const Point2DType &a, const Point2DType &b ) const
+    {
+        return std::floor( a.x / cellSize ) == std::floor( b.x / cellSize ) &&
+               std::floor( a.y / cellSize ) == std::floor( b.y / cellSize );
+    }
+};
+
+PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
+                                 const SurfaceClass &surface,
+                                 std::size_t rowPerNode, 
+                                 std::size_t colPerNode )
+{
+    PointCloudType ret;
+    std::unordered_set< Point2DType, PointHash, PointEqual > unique( 0, PointHash{ EPS }, PointEqual{ EPS } );
+
+    for ( const auto &node : surface )
+    {
+        auto &domain = node.state.domain;
+        std::size_t i, j;
+        RealType area = ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y );
+        RealType scaling = std::sqrt( area ) * 0.01;
+
+        for ( i = 0; i < rowPerNode; ++i ) {
+            for ( j = 0; j < colPerNode; ++j ) {
+                RealType v = ( RealType( j ) / (colPerNode - 1 ) );
+                RealType u = ( RealType( i ) / (rowPerNode - 1 ) );
+                RealType rx = (rand() % 100) / 100.0;
+                RealType ry = (rand() % 100) / 100.0;
+
+                Point2DType p( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * v, 
+                               domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * u );
+                if ( unique.find( p ) != unique.end() )
+                    continue;
+                unique.insert( p );
+
+                p.x += rx * scaling;
+                p.y += ry * scaling;
+
+                p.x = std::clamp( p.x, domain[ 0 ].x, domain[ 1 ].x );
+                p.y = std::clamp( p.y, domain[ 0 ].y, domain[ 1 ].y );
+                
+                if ( query.isInside( p ) )
+                    ret.push_back( p );
+            }
         }
     }
     return ret;

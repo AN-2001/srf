@@ -20,36 +20,35 @@ def convert_ppm_to_png( input_dir ):
     print( f"Deleted {len( frames )} PPM files." )
 
 
-srf = libSrf.LibSrfClass( 0.25, 0.005, 0.1 )
-# srf.setPalette( [
-#         libSrf.RGB(168, 230, 206),
-#         libSrf.RGB(220, 237, 194),
-#         libSrf.RGB(255, 211, 181),
-#         libSrf.RGB(255, 170, 166),
-#         libSrf.RGB(255, 140, 148),
-#         libSrf.RGB(255, 206, 140),
-#         libSrf.RGB(156, 255, 140)
-#     ])
+srf = libSrf.LibSrfClass( 0.1, 0.005 )
 
 polyline = []
 hole = []
 
-for i in range( 41 ):
-    ang = ( i / 40.0 ) * math.pi * 2.0
-    polyline.append( ( 1.2 * math.cos( ang ), 1.2 * math.sin( ang ), 0.1 ) )
+for i in range( 128 ):
+    ang = ( i / 128.0 ) * math.pi * 2.0
+    polyline.append( ( 2.0 * math.cos( ang ), 2.0 * math.sin( ang ), 0.0 ) )
+
+for i in range( 128 ):
+    ang = ( i / 128.0 ) * math.pi * 2.0
+    hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 1.0 ) )
 
 srf.setBoundary( polyline )
+srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.prepare()
+srf.setPoissonDiskSampling( 0.1, 100 )
+
+srf.prepare( 8 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
 trans = ( 
         libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
-        libSrf.MatScale( 150 )  @ 
+        libSrf.MatScale( 150 ) @ 
         libSrf.MatRotateZ( isoZ  ) @ 
         libSrf.MatRotateY( math.pi / 4.0 ) @
         libSrf.MatRotateX( isoX )
        )
-srf.render( "output/output.ppm", trans, -1.0, True )
+
+srf.render( "output/output.ppm", trans, 0.7, True )
 convert_ppm_to_png( './output' )

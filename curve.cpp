@@ -23,21 +23,23 @@ Polyline2DType projectCurve( const Polyline3DType &curve )
 
 Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealType maxDist )
 {
+    return curve;
+
     Polyline3DType ret;
+    if ( curve.size() <= 2 )
+        return curve;
+
     std::size_t prev = curve.size() - 1;
     std::size_t curr = 0;
     for ( ; curr < curve.size(); prev = curr++ ) {
         const auto &vPrev = curve[ prev ];
         const auto &vCurr = curve[ curr ];
 
-        const auto &diff = vPrev - vCurr;
-        RealType len = std::sqrt( diff.x * diff.x + diff.y * diff.y );
-        unsigned divisions = std::floor( len / maxDist );
-
-        ret.push_back( vPrev );
-        for ( std::size_t i = 1; i < divisions; ++i ) {
+        const auto &diff = vCurr - vPrev;
+        RealType len = vector2Dlen( diff.xy() );
+        unsigned divisions = std::max( 1u, static_cast< unsigned >( std::ceil( len / maxDist ) ) );
+        for ( std::size_t i = 0; i < divisions; ++i ) {
             RealType t = RealType( i ) / divisions;
-            Vector3DType diff = vCurr - vPrev;
             ret.push_back( vPrev + diff * t );
         }
     }
@@ -130,7 +132,7 @@ void Curve2DQueriesClass::buildHeightGradGrid()
 bool Curve2DQueriesClass::isInside( const Point2DType &p ) const
 {
     bool inside = false;
-    for ( const auto &b : originalProjections )
+    for ( const auto &b : subdividedProjections )
         inside = ::isInside( b, p, inside );
     return inside;
 }
@@ -205,7 +207,7 @@ RealType Curve2DQueriesClass::approxDistToBoundary( const Point2DType &p ) const
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation( distGrid, p );
 #else
-    return exactDistToBoundary( projections, p );
+    return exactDistToBoundary( subdividedProjections, p );
 #endif
 }
 
@@ -214,7 +216,7 @@ RealType Curve2DQueriesClass::approxHeightOnClosestBoundary( const Point2DType &
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation( heightGrid, p );
 #else
-    return exactClosesetHeightOnBoundary( curves, p );
+    return exactClosesetHeightOnBoundary( subdividedCurves, p );
 #endif
 }
 
@@ -223,7 +225,7 @@ Vector2DType Curve2DQueriesClass::approxDistToBoundaryGradient( const Point2DTyp
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation2D( distGradGrid, p );
 #else
-    return exactDistToBoundaryGradient( projections, p );
+    return exactDistToBoundaryGradient( subdividedProjections, p );
 #endif
 }
 
@@ -232,7 +234,7 @@ Vector2DType Curve2DQueriesClass::approxHeightOnClosestBoundaryGradient( const P
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation2D( heightGradGrid, p );
 #else
-    return exactClosestHeightOnBoundaryGradient( curves, p );
+    return exactClosestHeightOnBoundaryGradient( subdividedCurves, p );
 #endif
 }
 
@@ -377,36 +379,40 @@ static inline bool isInside(
     const std::size_t n = boundary.size();
     if ( n < 3 )
         return false;
+
+    constexpr RealType tolerance = 1e-12;
+
     for ( std::size_t i = 0, j = n - 1; i < n; j = i++ ) {
-        const auto& a = boundary[ j ];
-        const auto& b = boundary[ i ];
+        const auto &a = boundary[j];
+        const auto &b = boundary[i];
 
-        // Check whether p lies on segment a-b.
-        const RealType cross =
-            ( p.x - a.x ) * ( b.y - a.y ) -
-            ( p.y - a.y ) * ( b.x - a.x );
+        const RealType dx = b.x - a.x;
+        const RealType dy = b.y - a.y;
 
-        const RealType scale = std::max({
-            RealType( 1 ),
-            std::abs( p.x ), std::abs( p.y ),
-            std::abs( a.x ), std::abs( a.y ),
-            std::abs( b.x ), std::abs( b.y )
-        });
+        const RealType lengthSq = dx * dx + dy * dy;
 
-        const RealType eps =
-            RealType( 32 ) * std::numeric_limits<RealType>::epsilon()
-            * scale * scale;
+        // Point-on-segment test.
+        if ( lengthSq > 0 ) {
+            const RealType t = std::clamp(
+                ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSq,
+                RealType(0), RealType(1)
+            );
 
-        if ( std::abs( cross ) <= eps &&
-            p.x >= std::min( a.x, b.x ) - eps / scale &&
-            p.x <= std::max( a.x, b.x ) + eps / scale &&
-            p.y >= std::min( a.y, b.y ) - eps / scale &&
-            p.y <= std::max( a.y, b.y ) + eps / scale )
-            return true;
+            const RealType closestX = a.x + t * dx;
+            const RealType closestY = a.y + t * dy;
 
-        if ( ( a.y > p.y ) != ( b.y > p.y ) ) {
+            const RealType distSq =
+                (p.x - closestX) * (p.x - closestX) +
+                (p.y - closestY) * (p.y - closestY);
+
+            if ( distSq <= tolerance * tolerance )
+                return true;
+        }
+
+        // Ray-casting test.
+        if ( (a.y > p.y) != (b.y > p.y) ) {
             const RealType xIntersect =
-                a.x + ( p.y - a.y ) * ( b.x - a.x ) / ( b.y - a.y );
+                a.x + (p.y - a.y) * dx / dy;
 
             if ( p.x < xIntersect )
                 inside = !inside;

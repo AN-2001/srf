@@ -89,11 +89,8 @@ MeshStruct meshBuild( const Polyline2DType &boundary,
 
 
     in.segmentlist = segments.data();
-    std::vector<int> segmentMarkers(nb, 0);
-    in.segmentmarkerlist = segmentMarkers.data();
     in.numberofsegments = nb;
-    in.numberofregions = 0;
-    in.numberofholes = holes.size();
+    in.numberofholes = pointsInHoles.size();
 
     std::vector< REAL > inHoles;
     inHoles.reserve( pointsInHoles.size() * 2 );
@@ -104,7 +101,7 @@ MeshStruct meshBuild( const Polyline2DType &boundary,
     }
     in.holelist = inHoles.data();
 
-    char switches[] = "zpYQ";
+    char switches[] = "zpq45Y";
 
     triangulate(switches, &in, &out, nullptr);
 
@@ -145,12 +142,6 @@ MeshStruct meshBuild( const Polyline2DType &boundary,
             static_cast< std::size_t >( indexMap[ t[ 2 ] ] )
         });
     }
-
-    mesh.vertexMap.resize( mesh.vertices.size() );
-
-    for ( std::size_t ti = 0; ti < mesh.triangles.size(); ++ti )
-        for ( std::size_t vi : mesh.triangles[ ti ] )
-            mesh.vertexMap[ vi ].push_back( ti );
 
     trifree(out.pointlist);
     trifree(out.pointmarkerlist);

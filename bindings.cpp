@@ -13,30 +13,73 @@
 #include "geom.h"
 #include "mesh.h"
 #include "ppm.h"
+#include "sampler.h"
 #include "surface.h"
 #include <cstdint>
 #include <fstream>
+#include <iostream>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <sys/types.h>
 #include <vector>
+#define LOG_TAG "<LIB_SRF> "
 namespace py = pybind11;
 
 class LibSrfClass 
 {
+
     Polyline3DType boundary;
     std::vector< Polyline3DType > holes;
     std::vector< Point2DType > pointsInHoles;
     Curve2DQueriesClass query;
     MeshStruct mesh;
     RealType curveSubDivisonMaxDist;
-    RealType pointSampleMaxDist;
     RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
+
+    struct SamplingConfig {
+        enum {
+            POISSON_DISK,
+            UNIFORM,
+            ADAPTIVE
+        } mode;
+        union {
+            struct {
+                RealType maxDist;
+                std::size_t maxAttempts;
+            } poissonDiskConfig;
+            struct {
+                std::size_t gridSize;
+            } uniformConfig;
+            struct {
+                std::size_t rowsPerNode;
+                std::size_t colsPerNode;
+            } adaptiveConfig;
+        };
+    } samplingConfig;
+
     private:
         void buildMesh()
         {
-            PointCloudType samples = poissonDiskSampling( query, pointSampleMaxDist, 40 );
+            PointCloudType samples;
+            switch ( samplingConfig.mode ) {
+                case SamplingConfig::POISSON_DISK:
+                    samples = poissonDiskSampling( query,
+                            samplingConfig.poissonDiskConfig.maxDist,
+                            samplingConfig.poissonDiskConfig.maxAttempts );
+                    break;
+                case SamplingConfig::UNIFORM:
+                    samples = uniformSampling( query,
+                            samplingConfig.uniformConfig.gridSize );
+                    break;
+                case SamplingConfig::ADAPTIVE:
+                    samples = quadTreeSampling( query,
+                            srf,
+                            samplingConfig.adaptiveConfig.rowsPerNode,
+                            samplingConfig.adaptiveConfig.colsPerNode );
+                    break;
+            }
+            std::cerr << LOG_TAG "Sampled points, number of points = " << samples.size() << ".\n";
             auto &projections = query.getProjections();
             this -> mesh = meshBuild( projections[ 0 ], 
                     samples,
@@ -44,6 +87,7 @@ class LibSrfClass
                         return query.sampleCurve( id, indx ).z;
                     },
                     { projections.begin() + 1, projections.end() }, pointsInHoles );
+            std::cerr << LOG_TAG "Triangulated mesh.\n";
         }
 
     public:
@@ -51,12 +95,11 @@ class LibSrfClass
     SurfaceClass srf;
 
         LibSrfClass( RealType curveSubDivisonMaxDist = 0.1,
-                     RealType pointSampleMaxDist = 0.1,
                      RealType queryGridSizes = 0.1 ) :
             curveSubDivisonMaxDist( curveSubDivisonMaxDist ),
-            pointSampleMaxDist( pointSampleMaxDist ),
             queryGridSizes( queryGridSizes ),
-            palette( defaultPalette )
+            palette( defaultPalette ),
+            samplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
         {
         }
 
@@ -76,14 +119,17 @@ class LibSrfClass
             pointsInHoles.push_back( pointInHole );
         }
 
-        void prepare()
+        void prepare( int maxQuadTreeDepth )
         {
             std::vector< Polyline3DType > curves;
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
+            std::cerr << LOG_TAG "Built query structure.\n";
             query = Curve2DQueriesClass( curves, queryGridSizes, curveSubDivisonMaxDist );
-            srf = SurfaceClass( query );
+            srf = SurfaceClass( query, maxQuadTreeDepth );
+            std::cerr << LOG_TAG "Built surface.\n";
             buildMesh();
+            std::cerr << LOG_TAG "Built mesh.\n";
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
         }
@@ -124,6 +170,26 @@ class LibSrfClass
                 render( std::string( buff ), frameTransforms[ i ], strokeColour, drawQuadTree );
             }
         }
+        void setPoissonDiskSampling( RealType maxDist, std::size_t maxAttempts )
+        {
+            samplingConfig.mode = SamplingConfig::POISSON_DISK;
+            samplingConfig.poissonDiskConfig.maxDist = maxDist;
+            samplingConfig.poissonDiskConfig.maxAttempts = maxAttempts;
+        }
+
+        void setUniformSampling( std::size_t gridSize )
+        {
+            samplingConfig.mode = SamplingConfig::UNIFORM;
+            samplingConfig.uniformConfig.gridSize = gridSize;
+        }
+
+        void setAdaptiveSampling( std::size_t rowsPerNode, std::size_t colsPerNode )
+        {
+            samplingConfig.mode = SamplingConfig::ADAPTIVE;
+            samplingConfig.adaptiveConfig.rowsPerNode = rowsPerNode;
+            samplingConfig.adaptiveConfig.colsPerNode = colsPerNode;
+        }
+
 };
 
 namespace pybind11::detail {
@@ -201,9 +267,8 @@ PYBIND11_MODULE( libSrf, m ) {
 
     py::class_<LibSrfClass>(m, "LibSrfClass")
         .def( 
-                py::init< RealType, RealType, RealType >(),
+                py::init< RealType, RealType >(),
                 py::arg( "curveSubDivisonMaxDist" ) = 0.1,
-                py::arg( "pointSampleMaxDist" ) = 0.1,
                 py::arg( "queryGridSizes" ) = 0.1
         )
         .def(
@@ -228,6 +293,7 @@ PYBIND11_MODULE( libSrf, m ) {
         .def( 
             "prepare",
             &LibSrfClass::prepare,
+            py::arg( "maxQuadTreeDepth" ) = 5,
             "Prepare the underlying systems to be able to work with the surface."
         )
         .def(
@@ -248,7 +314,27 @@ PYBIND11_MODULE( libSrf, m ) {
             py::arg( "drawQuadTree" ) = false,
             "Render multiple frames given a sequence of transforms, numbering is automatic. Only PPMs files are currently supported."
         )
+        .def( 
+            "setPoissonDiskSampling",
+            &LibSrfClass::setPoissonDiskSampling,
+            py::arg( "maxDist" ),
+            py::arg( "maxAttempts" ),
+            "Sets the meshing mode to Poisson disk sampling"
+        )
+        .def( 
+            "setUniformSampling",
+            &LibSrfClass::setUniformSampling,
+            py::arg( "gridSize" ),
+            "Sets the meshing mode to uniform sampling"
+        )
+        .def( 
+            "setAdaptiveSampling",
+            &LibSrfClass::setAdaptiveSampling,
+            py::arg( "rowsPerNode" ),
+            py::arg( "colsPerNode" ),
+            "Sets the meshing mode to adaptive sampling" )
         .def_readonly( "surface", &LibSrfClass::srf );
+
     py::class_<MatType>(m, "MatType")
         .def("__matmul__", [](const MatType& a, const MatType& b)
         {
