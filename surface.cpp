@@ -21,6 +21,18 @@ static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *p
                                                            const Curve2DQueriesClass &curveQuery,
                                                            const AABB2DType &AABB,
                                                            std::size_t depth );
+static bool isLeaf( QuadTreeNodeStruct *node );
+static bool needsToBeSplit( QuadTreeNodeStruct *node );
+static QuadTreeNodeStruct *findNorthernNeighbor( QuadTreeNodeStruct *node );
+static QuadTreeNodeStruct *findSouthernNeighbor( QuadTreeNodeStruct *node );
+static QuadTreeNodeStruct *findEasternNeighbor( QuadTreeNodeStruct *node );
+static QuadTreeNodeStruct *findWesternNeighbor( QuadTreeNodeStruct *node );
+static void balanceTree( std::list< QuadTreeNodeStruct *> &nodeList,
+                         std::list< QuadTreeNodeStruct *> &leaves );
+static void splitNode( std::list< QuadTreeNodeStruct *> &nodeList, QuadTreeNodeStruct *node );
+static void addNeighborsThatNeedToBeSplit( std::list< QuadTreeNodeStruct *> &leaves,
+                                           QuadTreeNodeStruct *node );
+
 static void buildInfluenceNetworkAux( QuadTreeNodeStruct *root, QuadTreeNodeStruct *node, int depth );
 static void buildInfluenceNetwork( QuadTreeNodeStruct *root );
 static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
@@ -35,6 +47,11 @@ void SurfaceClass::buildDownToDepth( std::size_t depth )
 {
     treeRoot = buildQuadTreeToDepth( nullptr, nodeList, curveQuery,
                                      curveQuery.AABB, depth );
+    std::list< QuadTreeNodeStruct *> leaves;
+    for ( const auto &n : nodeList )
+        if ( isLeaf( n ) )
+            leaves.push_back( n );
+    balanceTree( nodeList, leaves );
     buildInfluenceNetwork( treeRoot );
 }
 
@@ -153,6 +170,26 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     return ret;
 }
 
+void splitNode( std::list< QuadTreeNodeStruct *> &nodeList, QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return;
+
+    AABB2DType &AABB = node -> state.domain;
+
+    Point2DType mid = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5;
+
+    AABB2DType nw{ AABB[ 0 ], mid };
+    AABB2DType ne{ { { mid.x, AABB[ 0 ].y }, { AABB[ 1 ].x, mid.y } } };
+    AABB2DType sw{ { { AABB[ 0 ].x, mid.y }, { mid.x, AABB[ 1 ].y } } };
+    AABB2DType se{ mid, AABB[ 1 ] };
+
+    node -> nw = buildQuadTreeNode( node, nodeList, nw );
+    node -> ne = buildQuadTreeNode( node, nodeList, ne );
+    node -> sw = buildQuadTreeNode( node, nodeList, sw );
+    node -> se = buildQuadTreeNode( node, nodeList, se );
+}
+
 constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *parent,
                                                     std::list< QuadTreeNodeStruct *> &list,
                                                     const Curve2DQueriesClass &curveQuery,
@@ -200,4 +237,151 @@ void buildInfluenceNetwork( QuadTreeNodeStruct *root )
     if ( !root )
         return;
     buildInfluenceNetworkAux( root, root, 0 );
+}
+
+QuadTreeNodeStruct *findNorthernNeighbor( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return nullptr;
+    /* Root has no neighbors. */
+    if ( !node -> parent )
+        return nullptr;
+    QuadTreeNodeStruct *parent = node -> parent;
+    if ( node == parent -> sw )
+        return parent -> nw;
+    if ( node == parent -> se )
+        return parent -> ne;
+    QuadTreeNodeStruct *northOfParent = findNorthernNeighbor( parent );
+    if ( !northOfParent || isLeaf( northOfParent ) )
+        return northOfParent;
+    if ( node == parent -> nw )
+        return northOfParent -> sw;
+    return northOfParent -> se;
+}
+
+QuadTreeNodeStruct *findSouthernNeighbor( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return nullptr;
+    /* Root has no neighbors. */
+    if ( !node -> parent )
+        return nullptr;
+    QuadTreeNodeStruct *parent = node -> parent;
+    if ( node == parent -> nw )
+        return parent -> sw;
+    if ( node == parent -> ne )
+        return parent -> se;
+    QuadTreeNodeStruct *southOfParent = findSouthernNeighbor( parent );
+    if ( !southOfParent || isLeaf( southOfParent ) )
+        return southOfParent;
+    if ( node == parent -> sw )
+        return southOfParent -> nw;
+    return southOfParent -> ne;
+}
+
+QuadTreeNodeStruct *findEasternNeighbor( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return nullptr;
+    /* Root has no neighbors. */
+    if ( !node -> parent )
+        return nullptr;
+    QuadTreeNodeStruct *parent = node -> parent;
+    if ( node == parent -> nw )
+        return parent -> ne;
+    if ( node == parent -> sw )
+        return parent -> se;
+    QuadTreeNodeStruct *eastOfParent = findEasternNeighbor( parent );
+    if ( !eastOfParent || isLeaf( eastOfParent ) )
+        return eastOfParent;
+    if ( node == parent -> ne )
+        return eastOfParent -> nw;
+    return eastOfParent -> sw;
+}
+
+QuadTreeNodeStruct *findWesternNeighbor( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return nullptr;
+    /* Root has no neighbors. */
+    if ( !node -> parent )
+        return nullptr;
+    QuadTreeNodeStruct *parent = node -> parent;
+    if ( node == parent -> ne )
+        return parent -> nw;
+    if ( node == parent -> se )
+        return parent -> sw;
+    QuadTreeNodeStruct *westOfParent = findWesternNeighbor( parent );
+    if ( !westOfParent || isLeaf( westOfParent ) )
+        return westOfParent;
+    if ( node == parent -> nw )
+        return westOfParent -> ne;
+    return westOfParent -> se;
+}
+
+bool isLeaf( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return false;
+    return !node -> ne && !node -> nw && !node -> se && !node -> sw;
+}
+
+bool needsToBeSplit( QuadTreeNodeStruct *node )
+{
+    QuadTreeNodeStruct *northern = findNorthernNeighbor( node );
+    QuadTreeNodeStruct *southern = findSouthernNeighbor( node );
+    QuadTreeNodeStruct *eastern = findEasternNeighbor( node );
+    QuadTreeNodeStruct *western = findWesternNeighbor( node );
+
+    if ( northern && !isLeaf( northern ) && ( !isLeaf( northern -> sw ) || !isLeaf( northern -> se ) ) )
+        return true;
+    if ( southern && !isLeaf( southern ) && ( !isLeaf( southern -> nw ) || !isLeaf( southern -> ne ) ) )
+        return true;
+    if ( eastern && !isLeaf( eastern ) && ( !isLeaf( eastern -> nw ) || !isLeaf( eastern -> sw ) ) )
+        return true;
+    if ( western && !isLeaf( western ) && ( !isLeaf( western -> ne ) || !isLeaf( western -> se ) ) )
+        return true;
+    return false;
+}
+
+void balanceTree( std::list< QuadTreeNodeStruct *> &nodeList,
+                  std::list< QuadTreeNodeStruct *> &leaves )
+{
+    while ( !leaves.empty() ) {
+        QuadTreeNodeStruct *node = leaves.front();
+        leaves.pop_front();
+        if ( needsToBeSplit( node ) ) {
+            splitNode( nodeList, node );
+            leaves.push_back( node -> nw );
+            leaves.push_back( node -> ne );
+            leaves.push_back( node -> sw );
+            leaves.push_back( node -> se );
+            addNeighborsThatNeedToBeSplit( leaves, node );
+        }
+    }
+
+}
+
+void addNeighborsThatNeedToBeSplit( std::list< QuadTreeNodeStruct *> &leaves,
+                                    QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return;
+
+    AABB2DType AABB = node -> state.domain;
+    RealType width = AABB[ 1 ].x - AABB[ 0 ].x;
+    RealType height = AABB[ 1 ].y - AABB[ 0 ].y;
+
+    QuadTreeNodeStruct *northern = findNorthernNeighbor( node );
+    QuadTreeNodeStruct *southern = findSouthernNeighbor( node );
+    QuadTreeNodeStruct *eastern = findEasternNeighbor( node );
+    QuadTreeNodeStruct *western = findWesternNeighbor( node );
+    if ( northern && ( northern -> state.domain[ 1 ].x - northern -> state.domain[ 0 ].x ) > width )
+        leaves.push_back( northern );
+    if ( southern && ( southern -> state.domain[ 1 ].x - southern -> state.domain[ 0 ].x ) > width )
+        leaves.push_back( southern );
+    if ( eastern && ( eastern -> state.domain[ 1 ].y - eastern -> state.domain[ 0 ].y ) > height )
+        leaves.push_back( eastern );
+    if ( western && ( western -> state.domain[ 1 ].y - western -> state.domain[ 0 ].y ) > height )
+        leaves.push_back( western );
 }

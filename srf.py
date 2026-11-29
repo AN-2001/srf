@@ -25,18 +25,18 @@ srf = libSrf.LibSrfClass( 0.1, 0.005 )
 polyline = []
 hole = []
 
-for i in range( 128 ):
-    ang = ( i / 128.0 ) * math.pi * 2.0
+for i in range( 64 ):
+    ang = ( i / 64.0 ) * math.pi * 2.0
     polyline.append( ( 2.0 * math.cos( ang ), 2.0 * math.sin( ang ), 0.0 ) )
 
-for i in range( 128 ):
-    ang = ( i / 128.0 ) * math.pi * 2.0
+for i in range( 64 ):
+    ang = ( i / 64.0 ) * math.pi * 2.0
     hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 1.0 ) )
 
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setPoissonDiskSampling( 0.1, 100 )
+srf.setAdaptiveSampling( 10, 10 )
 
 srf.prepare( 8 )
 
@@ -44,11 +44,11 @@ isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
 trans = ( 
         libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
-        libSrf.MatScale( 150 ) @ 
-        libSrf.MatRotateZ( isoZ  ) @ 
-        libSrf.MatRotateY( math.pi / 4.0 ) @
-        libSrf.MatRotateX( isoX )
+        libSrf.MatScale( 150 ) # @ 
+        # libSrf.MatRotateZ( isoZ  ) @ 
+        # libSrf.MatRotateY( math.pi / 4.0 ) @
+        # libSrf.MatRotateX( isoX )
        )
 
-srf.render( "output/output.ppm", trans, 0.7, True )
+srf.render( "output/output.ppm", trans, -1.0, False )
 convert_ppm_to_png( './output' )
