@@ -41,6 +41,7 @@ static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                    std::size_t depth,
                                    std::vector< QuadTreeNodeStruct *> &ret );
 static void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::vector< QuadTreeNodeStruct *> &leaves );
+static int findDepth( QuadTreeNodeStruct *node );
 static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                                                  const AABB2DType &AABB,
                                                                  std::size_t depth );
@@ -85,6 +86,15 @@ std::vector< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &A
     std::vector< QuadTreeNodeStruct * > leaves;
     ::leafQuery( AABB, treeRoot, leaves );
     return leaves;
+}
+
+void SurfaceClass::recomputeInfluence( QuadTreeNodeStruct *node )
+{
+    if ( !node )
+        return;
+    for ( auto &[ n, iter ] : node -> influenceeNodes ) 
+        n -> influencerNodes.erase( iter );
+    buildInfluenceNetworkAux( treeRoot, node, findDepth( node ) );
 }
 
 static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
@@ -250,6 +260,7 @@ void buildInfluenceNetwork( QuadTreeNodeStruct *root )
     buildInfluenceNetworkAux( root, root, 0 );
 }
 
+
 QuadTreeNodeStruct *findNorthernNeighbor( QuadTreeNodeStruct *node )
 {
     if ( !node )
@@ -411,4 +422,16 @@ void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::vector< Q
     leafQuery( AABB, node -> nw, leaves );
     leafQuery( AABB, node -> se, leaves );
     leafQuery( AABB, node -> sw, leaves );
+}
+
+int findDepth( QuadTreeNodeStruct *node )
+{
+    int depth = -1;
+    if ( !node )
+        return depth;
+    while ( node ) {
+        node = node -> parent;
+        depth++;
+    }
+    return depth;
 }

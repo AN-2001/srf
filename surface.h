@@ -33,6 +33,7 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
+#include "random.h"
 #include "render.h"
 #include <list>
 #include <utility>
@@ -119,6 +120,14 @@ struct SurfaceClass {
         }
 
         std::vector< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB );
+
+        inline QuadTreeNodeStruct *getRandomNode()
+        {
+            std::size_t r = uniformIntegerSample( nodeList.size() );
+            return *std::next( nodeList.begin(), r );
+        }
+
+        void recomputeInfluence( QuadTreeNodeStruct *node );
 
         SurfaceEvalStruct operator()( const Point2DType &point );
         void render( auto ppmView, auto &trans )
