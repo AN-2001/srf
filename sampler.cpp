@@ -145,7 +145,7 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
         auto &domain = node.state.domain;
         std::size_t i, j;
         RealType area = ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y );
-        RealType scaling = std::sqrt( area ) * 0.01;
+        RealType scaling = std::sqrt( area ) * 0.05;
 
         for ( i = 0; i < rowPerNode; ++i ) {
             for ( j = 0; j < colPerNode; ++j ) {

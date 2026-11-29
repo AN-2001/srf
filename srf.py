@@ -22,32 +22,47 @@ def convert_ppm_to_png( input_dir ):
 
 srf = libSrf.LibSrfClass( 0.1, 0.005 )
 
+srf.setPalette([
+    libSrf.RGB( 35,  45,  65),  # Deep navy
+    libSrf.RGB( 55,  95, 125),  # Slate blue
+    libSrf.RGB( 65, 145, 155),  # Scientific teal
+    libSrf.RGB(105, 165, 135),  # Muted green
+    libSrf.RGB(205, 165,  95),  # Warm amber
+    libSrf.RGB(195, 115,  95),  # Muted coral
+    libSrf.RGB(155, 125, 175)   # Soft violet
+])
+
 polyline = []
 hole = []
 
-for i in range( 6 ):
-    ang = ( i / 6.0 ) * math.pi * 2.0
-    polyline.append( ( 2.0 * math.cos( ang ), 2.0 * math.sin( ang ), 0.0 ) )
+for i in range( 256 ):
+    ang = (i / 256.0) * math.pi * 2.0
+    r = 2.0 + 0.18 * math.cos(5.0 * ang) + 0.08 * math.sin(3.0 * ang)
+    polyline.append((
+        r * math.cos(ang),
+        r * math.sin(ang),
+        0.0
+    ))
 
-for i in range( 64 ):
-    ang = ( i / 64.0 ) * math.pi * 2.0
-    hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), -1.0 ) )
+# for i in range( 64 ):
+#     ang = ( i / 64.0 ) * math.pi * 2.0
+#     hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 0.25 ) )
 
 srf.setBoundary( polyline )
-srf.addHole( hole, ( 0.0, 0.0 ) )
+# srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( 4, 4 )
+srf.setAdaptiveSampling( 6, 6 )
 
-srf.prepare( 8, 0.08 )
+srf.prepare( 8, 0.1 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
 trans = ( 
         libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
         libSrf.MatScale( 150 ) @ 
-        libSrf.MatRotateZ( isoZ  ) @ 
-        libSrf.MatRotateY( math.pi / 4.0 ) @
-        libSrf.MatRotateX( isoX )
+         libSrf.MatRotateZ( isoZ  ) @ 
+         libSrf.MatRotateY( math.pi / 4.0 ) @
+         libSrf.MatRotateX( isoX )
        )
 
 srf.render( "output/output.ppm", trans, -1.0, False )

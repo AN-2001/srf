@@ -40,6 +40,7 @@ static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                    const AABB2DType &AABB,
                                    std::size_t depth,
                                    std::vector< QuadTreeNodeStruct *> &ret );
+static void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::list< QuadTreeNodeStruct * > &leaves );
 static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                                                  const AABB2DType &AABB,
                                                                  std::size_t depth );
@@ -77,6 +78,13 @@ SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
                   ( funcVal.value - baseline ) * fallOffGrad;
 
     return ret;
+}
+
+std::list< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB )
+{
+    std::list< QuadTreeNodeStruct * > leaves;
+    ::leafQuery( AABB, treeRoot, leaves );
+    return leaves;
 }
 
 static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
@@ -385,4 +393,18 @@ void addNeighborsThatNeedToBeSplit( std::list< QuadTreeNodeStruct *> &leaves,
         leaves.push_back( eastern );
     if ( western && ( western -> state.domain[ 1 ].y - western -> state.domain[ 0 ].y ) > height )
         leaves.push_back( western );
+}
+
+void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::list< QuadTreeNodeStruct * > &leaves )
+{
+    if ( !node )
+        return;
+    if ( !AABB2DIntersection( AABB, node -> state.domain ) )
+        return;
+    if ( isLeaf( node ) )
+        leaves.push_back( node );
+    leafQuery( AABB, node -> ne, leaves );
+    leafQuery( AABB, node -> nw, leaves );
+    leafQuery( AABB, node -> se, leaves );
+    leafQuery( AABB, node -> sw, leaves );
 }

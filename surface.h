@@ -1,12 +1,12 @@
 /******************************************************************************\
-*  surface.h                                                                   *
-*                                                                              *
-*  This file implements our surface representation which is based on           *
-*  hierarchical basis functions. The main data-structure is a Quad-Tree.       *
-*                                                                              *
-*              Written by A.N.                                  11-23-2026     *
-*                                                                              *
-\******************************************************************************/
+ *  surface.h                                                                   *
+ *                                                                              *
+ *  This file implements our surface representation which is based on           *
+ *  hierarchical basis functions. The main data-structure is a Quad-Tree.       *
+ *                                                                              *
+ *              Written by A.N.                                  11-23-2026     *
+ *                                                                              *
+ \******************************************************************************/
 
 #pragma once
 
@@ -69,114 +69,116 @@ struct SurfaceClass {
         std::list< QuadTreeNodeStruct * > nodeList;
         RealType blendingRadius;
 
-    void buildDownToDepth( std::size_t depth );
+        void buildDownToDepth( std::size_t depth );
 
     public:
-    SurfaceClass() :
-        curveQuery{},
-        treeRoot( nullptr ),
-        nodeList(),
-        blendingRadius( 0.0 )
-    {}
+        SurfaceClass() :
+            curveQuery{},
+            treeRoot( nullptr ),
+            nodeList(),
+            blendingRadius( 0.0 )
+            {}
 
-    SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth, RealType blendingRadius ) :
-        curveQuery( curveQuery ), 
-        treeRoot( nullptr ),
-        nodeList(),
-        blendingRadius( blendingRadius ) 
+        SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth, RealType blendingRadius ) :
+            curveQuery( curveQuery ), 
+            treeRoot( nullptr ),
+            nodeList(),
+            blendingRadius( blendingRadius ) 
     {
-            buildDownToDepth( maxDepth );
+        buildDownToDepth( maxDepth );
     }
 
-    SurfaceClass( const SurfaceClass &other ) = delete;
-    SurfaceClass &operator=( const SurfaceClass &other ) = delete;
+        SurfaceClass( const SurfaceClass &other ) = delete;
+        SurfaceClass &operator=( const SurfaceClass &other ) = delete;
 
-    SurfaceClass( SurfaceClass &&other ) :
-        curveQuery( std::move( other.curveQuery ) ),
-        treeRoot( std::exchange( other.treeRoot, nullptr ) ),
-        nodeList( std::move( other.nodeList ) ),
-        blendingRadius( other.blendingRadius )
+        SurfaceClass( SurfaceClass &&other ) :
+            curveQuery( std::move( other.curveQuery ) ),
+            treeRoot( std::exchange( other.treeRoot, nullptr ) ),
+            nodeList( std::move( other.nodeList ) ),
+            blendingRadius( other.blendingRadius )
     {}
 
-    SurfaceClass &operator=( SurfaceClass &&other )
-    {
-        if ( this == &other )
+        SurfaceClass &operator=( SurfaceClass &&other )
+        {
+            if ( this == &other )
+                return *this;
+            curveQuery = std::move( other.curveQuery );
+            treeRoot = std::exchange( other.treeRoot, nullptr );
+            nodeList = std::move( other.nodeList );
+            blendingRadius = other.blendingRadius;
             return *this;
-        curveQuery = std::move( other.curveQuery );
-        treeRoot = std::exchange( other.treeRoot, nullptr );
-        nodeList = std::move( other.nodeList );
-        blendingRadius = other.blendingRadius;
-        return *this;
-    }
-
-    ~SurfaceClass()
-    {
-        /* The list owns the memory! */
-        for ( auto *iter : nodeList )
-            delete iter;
-    }
-
-    SurfaceEvalStruct operator()( const Point2DType &point );
-    void render( auto ppmView, auto &trans )
-    {
-        for ( const auto &iter : nodeList ) {
-            auto &domain = iter -> state.domain;
-
-            Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
-            RenderQuadStruct q{ 
-                .vertices = { quad.topLeft + quad.v1 + quad.v2,
-                              quad.topLeft + quad.v1, 
-                              quad.topLeft,
-                              quad.topLeft + quad.v2 },
-                .cols = { 0.0, 0.0, 0.0, 0.0 }
-            };
-            drawQuad( q, ppmView, 1.0, false );
         }
 
-    }
+        ~SurfaceClass()
+        {
+            /* The list owns the memory! */
+            for ( auto *iter : nodeList )
+                delete iter;
+        }
+
+        std::list< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB );
+
+        SurfaceEvalStruct operator()( const Point2DType &point );
+        void render( auto ppmView, auto &trans )
+        {
+            for ( const auto &iter : nodeList ) {
+                auto &domain = iter -> state.domain;
+
+                Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
+                RenderQuadStruct q{ 
+                    .vertices = { quad.topLeft + quad.v1 + quad.v2,
+                        quad.topLeft + quad.v1, 
+                        quad.topLeft,
+                        quad.topLeft + quad.v2 },
+                        .cols = { 0.0, 0.0, 0.0, 0.0 }
+                };
+                drawQuad( q, ppmView, 1.0, false );
+            }
+
+        }
 
         class ConstIterator {
-        private:
-            std::list< QuadTreeNodeStruct * >::const_iterator iter;
+            private:
+                std::list< QuadTreeNodeStruct * >::const_iterator iter;
 
-        public:
-            using iterator_category = std::forward_iterator_tag;
-            using value_type = QuadTreeNodeStruct;
-            using difference_type = std::ptrdiff_t;
-            using pointer = const QuadTreeNodeStruct *;
-            using reference = const QuadTreeNodeStruct &;
+            public:
+                using iterator_category = std::forward_iterator_tag;
+                using value_type = QuadTreeNodeStruct;
+                using difference_type = std::ptrdiff_t;
+                using pointer = const QuadTreeNodeStruct *;
+                using reference = const QuadTreeNodeStruct &;
 
-            ConstIterator( std::list< QuadTreeNodeStruct * >::const_iterator iter )
-                : iter( iter ) {}
+                ConstIterator( std::list< QuadTreeNodeStruct * >::const_iterator iter )
+                    : iter( iter ) {}
 
-            reference operator*() const { return **iter; }
-            pointer operator->() const { return *iter; }
+                reference operator*() const { return **iter; }
+                pointer operator->() const { return *iter; }
 
-            ConstIterator &operator++()
-            {
-                ++iter;
-                return *this;
-            }
+                ConstIterator &operator++()
+                {
+                    ++iter;
+                    return *this;
+                }
 
-            ConstIterator operator++( int )
-            {
-                ConstIterator temp = *this;
-                ++( *this );
-                return temp;
-            }
+                ConstIterator operator++( int )
+                {
+                    ConstIterator temp = *this;
+                    ++( *this );
+                    return temp;
+                }
 
-            bool operator==( const ConstIterator &other ) const
-            {
-                return iter == other.iter;
-            }
+                bool operator==( const ConstIterator &other ) const
+                {
+                    return iter == other.iter;
+                }
 
-            bool operator!=( const ConstIterator &other ) const
-            {
-                return !( *this == other );
-            }
-    };
+                bool operator!=( const ConstIterator &other ) const
+                {
+                    return !( *this == other );
+                }
+        };
 
-    ConstIterator begin() const { return ConstIterator( nodeList.begin() ); }
-    ConstIterator end() const { return ConstIterator( nodeList.end() ); }
+        ConstIterator begin() const { return ConstIterator( nodeList.begin() ); }
+        ConstIterator end() const { return ConstIterator( nodeList.end() ); }
 
 };
