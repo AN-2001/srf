@@ -119,7 +119,7 @@ struct SurfaceClass {
                 delete iter;
         }
 
-        std::vector< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB );
+        std::vector< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB ) const;
 
         inline QuadTreeNodeStruct *getRandomNode()
         {
@@ -128,12 +128,25 @@ struct SurfaceClass {
         }
 
         void recomputeInfluence( QuadTreeNodeStruct *node );
+        void recomputeInfluenceNetwork();
 
-        SurfaceEvalStruct operator()( const Point2DType &point );
+        SurfaceEvalStruct operator()( const Point2DType &point ) const;
         void render( auto ppmView, auto &trans )
         {
             for ( const auto &iter : nodeList ) {
                 auto &domain = iter -> state.domain;
+
+                std::array< Point2DType, 4 > corners = {
+                    domain[ 0 ],
+                    { domain[ 1 ].x, domain[ 0 ].y },
+                    domain[ 1 ],
+                    { domain[ 0 ].x, domain[ 1 ].y }
+                };
+                if ( !curveQuery.isInside( corners[ 0 ] ) ||
+                     !curveQuery.isInside( corners[ 1 ] ) ||
+                     !curveQuery.isInside( corners[ 2 ] ) ||
+                     !curveQuery.isInside( corners[ 3 ] ) )
+                    continue;
 
                 Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
                 RenderQuadStruct q{ 
@@ -150,47 +163,48 @@ struct SurfaceClass {
 
         class ConstIterator {
             private:
-                std::list< QuadTreeNodeStruct * >::const_iterator iter;
+                std::list<QuadTreeNodeStruct*>::const_iterator iter;
 
             public:
                 using iterator_category = std::forward_iterator_tag;
-                using value_type = QuadTreeNodeStruct;
+                using value_type = QuadTreeNodeStruct*;
                 using difference_type = std::ptrdiff_t;
-                using pointer = const QuadTreeNodeStruct *;
-                using reference = const QuadTreeNodeStruct &;
+                using pointer = QuadTreeNodeStruct* const*;
+                using reference = QuadTreeNodeStruct* const&;
 
-                ConstIterator( std::list< QuadTreeNodeStruct * >::const_iterator iter )
-                    : iter( iter ) {}
+                ConstIterator(std::list<QuadTreeNodeStruct*>::const_iterator iter)
+                    : iter(iter) {}
 
-                reference operator*() const { return **iter; }
-                pointer operator->() const { return *iter; }
+                reference operator*() const { return *iter; }
+                pointer operator->() const { return &(*iter); }
 
-                ConstIterator &operator++()
+                ConstIterator& operator++()
                 {
                     ++iter;
                     return *this;
                 }
 
-                ConstIterator operator++( int )
+                ConstIterator operator++(int)
                 {
                     ConstIterator temp = *this;
-                    ++( *this );
+                    ++(*this);
                     return temp;
                 }
 
-                bool operator==( const ConstIterator &other ) const
+                bool operator==(const ConstIterator& other) const
                 {
                     return iter == other.iter;
                 }
 
-                bool operator!=( const ConstIterator &other ) const
+                bool operator!=(const ConstIterator& other) const
                 {
-                    return !( *this == other );
+                    return !(*this == other);
                 }
         };
 
-        ConstIterator begin() const { return ConstIterator( nodeList.begin() ); }
-        ConstIterator end() const { return ConstIterator( nodeList.end() ); }
+        ConstIterator begin() const { return ConstIterator(nodeList.begin()); }
+        ConstIterator end() const { return ConstIterator(nodeList.end()); }
+
 
         class Iterator {
             private:
@@ -198,16 +212,16 @@ struct SurfaceClass {
 
             public:
                 using iterator_category = std::forward_iterator_tag;
-                using value_type = QuadTreeNodeStruct;
+                using value_type = QuadTreeNodeStruct*;
                 using difference_type = std::ptrdiff_t;
-                using pointer = QuadTreeNodeStruct*;
-                using reference = QuadTreeNodeStruct&;
+                using pointer = QuadTreeNodeStruct**;
+                using reference = QuadTreeNodeStruct*&;
 
                 Iterator(std::list<QuadTreeNodeStruct*>::iterator iter)
                     : iter(iter) {}
 
-                reference operator*() const { return **iter; }
-                pointer operator->() const { return *iter; }
+                reference operator*() const { return *iter; }
+                pointer operator->() const { return &(*iter); }
 
                 Iterator& operator++()
                 {

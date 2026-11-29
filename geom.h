@@ -223,6 +223,35 @@ constexpr AABB2DType computeAABB( const CircleType &circ )
              circ.center + Vector2DType{  circ.r, circ.r } };
 }
 
+constexpr CircleType circleUnion(const CircleType &c1, const CircleType &c2)
+{
+    const auto dx = c2.center.x - c1.center.x;
+    const auto dy = c2.center.y - c1.center.y;
+
+    const auto d = sqrt( dx * dx + dy * dy );
+
+    // c1 contains c2
+    if (d + c2.r <= c1.r)
+        return c1;
+
+    // c2 contains c1
+    if (d + c1.r <= c2.r)
+        return c2;
+
+    // Minimum enclosing circle
+    const auto r = (d + c1.r + c2.r) / 2;
+
+    const auto t = (r - c1.r) / d;
+
+    return {
+        {
+            c1.center.x + t * dx,
+            c1.center.y + t * dy
+        },
+        r
+    };
+}
+
 constexpr bool AABB2DIntersection( const AABB2DType &box0,
                                    const AABB2DType &box1 )
 {

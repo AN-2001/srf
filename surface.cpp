@@ -2,7 +2,6 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
-#include "random.h"
 #include <cstddef>
 #include <vector>
 
@@ -58,7 +57,12 @@ void SurfaceClass::buildDownToDepth( std::size_t depth )
     buildInfluenceNetwork( treeRoot );
 }
 
-SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
+void SurfaceClass::recomputeInfluenceNetwork()
+{
+    buildInfluenceNetwork( treeRoot );
+}
+
+SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point ) const
 {
     QuadTreeEvalStruct funcVal = evalQuadTree( treeRoot, point );
     RealType dist = curveQuery.approxDistToBoundary( point );
@@ -81,7 +85,7 @@ SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
     return ret;
 }
 
-std::vector< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB )
+std::vector< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB ) const
 {
     std::vector< QuadTreeNodeStruct * > leaves;
     ::leafQuery( AABB, treeRoot, leaves );
@@ -92,8 +96,12 @@ void SurfaceClass::recomputeInfluence( QuadTreeNodeStruct *node )
 {
     if ( !node )
         return;
-    for ( auto &[ n, iter ] : node -> influenceeNodes ) 
+    while ( !node -> influenceeNodes.empty() ) {
+        auto &[ n, iter ] = node -> influenceeNodes.back();
         n -> influencerNodes.erase( iter );
+        node -> influenceeNodes.pop_back();
+    }
+
     buildInfluenceNetworkAux( treeRoot, node, findDepth( node ) );
 }
 

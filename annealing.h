@@ -12,15 +12,13 @@
 \******************************************************************************/
 
 #pragma once
+#include "curve.h"
 #include "defs.h"
-#include "mesh.h"
+#include "surface.h"
 
-struct AnnealingConfig {
-    std::size_t burnIn = 1'000'000;
-    std::size_t cooling = 1'000'000;
-    std::size_t numFrames = 200;
-    RealType betaStart = 1;
-    RealType betaEnd = 2000;
-};
-
-void annealSurface( MeshStruct &surface, AnnealingConfig config = {} );
+void annealSurface( const Curve2DQueriesClass &curveQuery,
+                    SurfaceClass &surface,
+                    std::size_t burnIn,
+                    std::size_t cooling,
+                    RealType betaStart,
+                    RealType betaEnd );

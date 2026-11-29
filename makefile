@@ -6,7 +6,7 @@ TRIANGLE = ./triangle/triangle.o
 LIBS := -lm $(TRIANGLE)
 OBJ := ./artifacts/geom.o ./artifacts/sampler.o ./artifacts/curve.o \
 	   ./artifacts/render.o ./artifacts/mesh.o ./artifacts/random.o \
-	   ./artifacts/surface.o ./artifacts/bindings.o
+	   ./artifacts/surface.o ./artifacts/annealing.o ./artifacts/bindings.o
 DEP := $(OBJ:.o=.d)
 TARGET := ./artifacts/libSrf$(shell python3 -m pybind11 --extension-suffix)
 

@@ -8,6 +8,7 @@
 *                                                                              *
 \******************************************************************************/
 
+#include "annealing.h"
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
@@ -132,6 +133,14 @@ class LibSrfClass
             std::cerr << LOG_TAG "Built mesh.\n";
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
+        }
+
+        void anneal( std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
+        {
+            annealSurface( query, srf, burnIn, cooling, betaStart, betaEnd );
+            for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
+                mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
+            std::cerr << LOG_TAG "Annealed surface.\n";
         }
 
         void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )
@@ -327,6 +336,15 @@ PYBIND11_MODULE( libSrf, m ) {
             &LibSrfClass::setUniformSampling,
             py::arg( "gridSize" ),
             "Sets the meshing mode to uniform sampling"
+        )
+        .def( 
+            "anneal",
+            &LibSrfClass::anneal,
+            py::arg( "burnIn" ) = 1'000'000,
+            py::arg( "cooling" ) = 1'000'000,
+            py::arg( "betaStart" ) = 1,
+            py::arg( "betaEnd" ) = 2000,
+            "Anneal the surface to minimize surface area"
         )
         .def( 
             "setAdaptiveSampling",
