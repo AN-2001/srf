@@ -130,7 +130,10 @@ struct SurfaceClass {
         void recomputeInfluence( QuadTreeNodeStruct *node );
         void recomputeInfluenceNetwork();
 
-        SurfaceEvalStruct operator()( const Point2DType &point ) const;
+        /* Excluded eval operator, useful for simulated annealing as it helps us not recompute the influence too early! */
+        SurfaceEvalStruct operator()( const Point2DType &point, const QuadTreeNodeStruct *excluded = nullptr ) const;
+        SurfaceEvalStruct evalSingleState( const StateComponentStruct &state, const Point2DType &point ) const;
+
         void render( auto ppmView, auto &trans )
         {
             for ( const auto &iter : nodeList ) {

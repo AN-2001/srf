@@ -135,12 +135,14 @@ class LibSrfClass
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
         }
 
-        void anneal( std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
+        std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
+            anneal( std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
-            annealSurface( query, srf, burnIn, cooling, betaStart, betaEnd );
+            auto ret = annealSurface( query, srf, burnIn, cooling, betaStart, betaEnd );
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
             std::cerr << LOG_TAG "Annealed surface.\n";
+            return { ret.integrals, ret.accepeted, ret.rejected };
         }
 
         void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )

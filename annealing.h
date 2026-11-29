@@ -16,7 +16,13 @@
 #include "defs.h"
 #include "surface.h"
 
-void annealSurface( const Curve2DQueriesClass &curveQuery,
+struct annealingMetrics {
+    std::vector< RealType > integrals = {};
+    std::array< int, 3 > accepeted = { 0, 0, 0 };
+    std::array< int, 3 > rejected = { 0, 0, 0 };
+};
+
+annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                     SurfaceClass &surface,
                     std::size_t burnIn,
                     std::size_t cooling,

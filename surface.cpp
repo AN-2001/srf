@@ -10,9 +10,10 @@ struct QuadTreeEvalStruct {
     Vector2DType gradient;
 };
 
-static constexpr RealType INFLUENCE_RADIUS = 3.0;
 static constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point );
-static constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point );
+static constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root,
+                                                  const Point2DType &point,
+                                                  const QuadTreeNodeStruct *excluded = nullptr );
 static constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
                                                         std::list< QuadTreeNodeStruct *> &list,
                                                         const AABB2DType &domain );
@@ -41,6 +42,7 @@ static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                    std::vector< QuadTreeNodeStruct *> &ret );
 static void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::vector< QuadTreeNodeStruct *> &leaves );
 static int findDepth( QuadTreeNodeStruct *node );
+static void clearInfluenceNetwork( QuadTreeNodeStruct *root );
 static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                                                  const AABB2DType &AABB,
                                                                  std::size_t depth );
@@ -59,12 +61,13 @@ void SurfaceClass::buildDownToDepth( std::size_t depth )
 
 void SurfaceClass::recomputeInfluenceNetwork()
 {
+    clearInfluenceNetwork( treeRoot );
     buildInfluenceNetwork( treeRoot );
 }
 
-SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point ) const
+SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point, const QuadTreeNodeStruct *excluded ) const
 {
-    QuadTreeEvalStruct funcVal = evalQuadTree( treeRoot, point );
+    QuadTreeEvalStruct funcVal = evalQuadTree( treeRoot, point, excluded );
     RealType dist = curveQuery.approxDistToBoundary( point );
     Vector2DType distGrad = curveQuery.approxDistToBoundaryGradient( point );
 
@@ -85,6 +88,28 @@ SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point ) const
     return ret;
 }
 
+SurfaceEvalStruct SurfaceClass::evalSingleState( const StateComponentStruct &state, const Point2DType &point ) const
+{
+    QuadTreeEvalStruct funcVal;
+    if ( !Point2DInCircle( point, CircleType( state.mu, state.sigma * INFLUENCE_RADIUS ) ) )
+        return { 0.0, {0.0, 0.0} };
+
+    funcVal.value = state.coefficient * computeGaussian( point, state.mu, state.sigma );
+    funcVal.gradient = state.coefficient * computeGaussianGrad( point, state.mu, state.sigma );
+
+    RealType dist = curveQuery.approxDistToBoundary( point );
+    Vector2DType distGrad = curveQuery.approxDistToBoundaryGradient( point );
+
+    RealType fallOff = 1.0 - computeGaussian( dist, 0.0, blendingRadius );
+    Vector2DType fallOffGrad = distGrad * ( -computeGaussianDerivative( dist, 0.0, blendingRadius ) );
+    SurfaceEvalStruct ret;
+
+    ret.value = funcVal.value * fallOff;
+    ret.gradient = funcVal.gradient * fallOff + funcVal.value * fallOffGrad;
+
+    return ret;
+}
+
 std::vector< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB ) const
 {
     std::vector< QuadTreeNodeStruct * > leaves;
@@ -96,13 +121,16 @@ void SurfaceClass::recomputeInfluence( QuadTreeNodeStruct *node )
 {
     if ( !node )
         return;
-    while ( !node -> influenceeNodes.empty() ) {
-        auto &[ n, iter ] = node -> influenceeNodes.back();
+    for ( const auto &[ n, iter ] : node -> influenceeNodes )
         n -> influencerNodes.erase( iter );
-        node -> influenceeNodes.pop_back();
-    }
+    node -> influenceeNodes.clear();
 
-    buildInfluenceNetworkAux( treeRoot, node, findDepth( node ) );
+    CircleType circleOfInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
+    AABB2DType AABB = computeAABB( circleOfInfluence );
+    for ( auto *n : AABBRangeQueryAtDepth( treeRoot, AABB, findDepth( node ) ) ) {
+        n -> influencerNodes.push_front( node );
+        node -> influenceeNodes.emplace_back( n, n -> influencerNodes.begin() );
+    }
 }
 
 static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
@@ -120,7 +148,7 @@ static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
     }
 
     /* We hit a leaf before reaching depth! */
-    if ( !root -> ne && !root -> nw && !root -> se && !root -> sw )
+    if ( isLeaf( root ) )
         ret.push_back( root );
 
     AABBRangeQueryAtDepth( root -> ne, AABB, depth - 1, ret );
@@ -145,14 +173,17 @@ constexpr bool isInside( QuadTreeNodeStruct *node, const Point2DType &point )
     return AABB2DPointInside( node -> state.domain, point );
 }
 
-constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root, const Point2DType &point )
+constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root,
+                                           const Point2DType &point,
+                                           const QuadTreeNodeStruct *excluded )
 {
     QuadTreeEvalStruct val{ 0.0, { 0.0, 0.0 } };
     if ( !isInside( root, point ) )
         return val;
     do {
         for ( const auto & influencer : root -> influencerNodes ) {
-            if ( !Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
+            if ( influencer == excluded ||
+                    !Point2DInCircle( point, CircleType( influencer -> state.mu, influencer -> state.sigma * INFLUENCE_RADIUS ) ) )
                 continue;
             val.value += influencer -> state.coefficient * computeGaussian( point, influencer -> state.mu, influencer -> state.sigma );
             val.gradient = val.gradient + influencer -> state.coefficient * computeGaussianGrad( point, influencer -> state.mu, influencer -> state.sigma );
@@ -349,7 +380,7 @@ bool isLeaf( QuadTreeNodeStruct *node )
 {
     if ( !node )
         return false;
-    return !node -> ne && !node -> nw && !node -> se && !node -> sw;
+    return !node -> ne; /* If one child is not set, then they're all not set! */
 }
 
 bool needsToBeSplit( QuadTreeNodeStruct *node )
@@ -438,4 +469,16 @@ int findDepth( QuadTreeNodeStruct *node )
         depth++;
     }
     return depth;
+}
+
+void clearInfluenceNetwork( QuadTreeNodeStruct *root )
+{
+    if ( !root )
+        return;
+    root -> influenceeNodes.clear();
+    root -> influencerNodes.clear();
+    clearInfluenceNetwork( root -> ne );
+    clearInfluenceNetwork( root -> nw );
+    clearInfluenceNetwork( root -> se );
+    clearInfluenceNetwork( root -> sw );
 }

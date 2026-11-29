@@ -3,6 +3,21 @@ import math
 import os
 import glob
 import imageio.v2 as imageio
+import matplotlib.pyplot as plt
+
+def plot_integrals( integrals, output_file="integrals.png" ):
+    fig, ax = plt.subplots( figsize=(12, 5) )
+
+    ax.plot( integrals )
+
+    ax.set_xlabel( "Iteration" )
+    ax.set_ylabel( "Surface integral" )
+    ax.set_title( "Annealing: Surface Integral" )
+    ax.grid( True, alpha=0.3 )
+
+    fig.tight_layout()
+    fig.savefig( output_file, dpi=200 )
+    plt.close( fig )
 
 def convert_ppm_to_png( input_dir ):
     frames = sorted( glob.glob( os.path.join( input_dir, "output*.ppm" ) ) )
@@ -20,30 +35,30 @@ def convert_ppm_to_png( input_dir ):
     print( f"Deleted {len( frames )} PPM files." )
 
 
-srf = libSrf.LibSrfClass( 0.1, 0.1 )
+srf = libSrf.LibSrfClass( 0.1, 0.01 )
 
 polyline = []
 hole = []
 
-for i in range( 256 ):
-    ang = (i / 256.0) * math.pi * 2.0
+for i in range( 16 ):
+    ang = (i / 16.0) * math.pi * 2.0
     polyline.append((
         2.0 * math.cos(ang),
         2.0 * math.sin(ang),
         0.0
     ))
 
-for i in range( 256 ):
-    ang = ( i / 256.0 ) * math.pi * 2.0
-    hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 0.25 ) )
+for i in range( 16 ):
+    ang = ( i / 16.0 ) * math.pi * 2.0
+    hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 0.5 ) )
 
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setPoissonDiskSampling( 0.1, 40 )
+srf.setAdaptiveSampling( 4, 4 )
 
-srf.prepare( 5, 0.1 )
-srf.anneal( 1_000, 10_000, 1, 2000 )
+srf.prepare( 6, 0.1 )
+integrals, accepted, rejected = srf.anneal( 10_000, 30_000, 0.1, 50 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -55,5 +70,20 @@ trans = (
         libSrf.MatRotateX( isoX )
        )
 
-srf.render( "output/output.ppm", trans, -1.0, True )
+srf.render( "output/output_ang0.ppm", trans, -1.0, True )
+srf.render( "output/output_ang0_wire.ppm", trans, 1.0, True )
 convert_ppm_to_png( './output' )
+
+trans = ( 
+        libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
+        libSrf.MatScale( 150 )
+       )
+
+srf.render( "output/output_ang1.ppm", trans, -1.0, True )
+srf.render( "output/output_ang1_wire.ppm", trans, 1.0, True )
+convert_ppm_to_png( './output' )
+
+plot_integrals( integrals, "output/integrals.png" )
+print( "Rejected Metrics: " + str( rejected ) )
+print( "Accepted Metrics: " + str( accepted ) )
+
