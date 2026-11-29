@@ -41,6 +41,7 @@
 struct QuadTreeNodeStruct;
 
 using QuadTreeListIter = std::list< QuadTreeNodeStruct * >::iterator;
+using InfluenceeData = std::pair< QuadTreeNodeStruct *, QuadTreeListIter >;
 
 struct StateComponentStruct {
     AABB2DType domain{ { { 0.0, 0.0 }, { 0.0, 0.0 } } };
@@ -54,7 +55,8 @@ struct QuadTreeNodeStruct {
     StateComponentStruct state;
     QuadTreeNodeStruct *parent, *ne, *nw, *sw, *se;
     QuadTreeListIter listIter;
-    std::vector< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
+    std::list< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
+    std::vector< InfluenceeData > influenceeNodes; /* Stores nodes that are affected by this node, and a list iterator to make deletion faster. */
 };
 
 struct SurfaceEvalStruct {
@@ -116,7 +118,7 @@ struct SurfaceClass {
                 delete iter;
         }
 
-        std::list< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB );
+        std::vector< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB );
 
         SurfaceEvalStruct operator()( const Point2DType &point );
         void render( auto ppmView, auto &trans )

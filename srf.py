@@ -51,9 +51,9 @@ for i in range( 256 ):
 srf.setBoundary( polyline )
 # srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setPoissonDiskSampling( 0.01, 40 )
+srf.setAdaptiveSampling( 4, 4 )
 
-srf.prepare( 3, 0.1 )
+srf.prepare( 7, 0.1 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

@@ -40,7 +40,7 @@ static void AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                    const AABB2DType &AABB,
                                    std::size_t depth,
                                    std::vector< QuadTreeNodeStruct *> &ret );
-static void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::list< QuadTreeNodeStruct * > &leaves );
+static void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::vector< QuadTreeNodeStruct *> &leaves );
 static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStruct *root,
                                                                  const AABB2DType &AABB,
                                                                  std::size_t depth );
@@ -80,9 +80,9 @@ SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
     return ret;
 }
 
-std::list< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB )
+std::vector< QuadTreeNodeStruct * > SurfaceClass::leafQuery( const AABB2DType &AABB )
 {
-    std::list< QuadTreeNodeStruct * > leaves;
+    std::vector< QuadTreeNodeStruct * > leaves;
     ::leafQuery( AABB, treeRoot, leaves );
     return leaves;
 }
@@ -233,8 +233,10 @@ void buildInfluenceNetworkAux( QuadTreeNodeStruct *root, QuadTreeNodeStruct *nod
 
     CircleType circleOfInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
     AABB2DType AABB = computeAABB( circleOfInfluence );
-    for ( auto *n : AABBRangeQueryAtDepth( root, AABB, depth ) )
-        n -> influencerNodes.push_back( node );
+    for ( auto *n : AABBRangeQueryAtDepth( root, AABB, depth ) ) {
+        n -> influencerNodes.push_front( node );
+        node -> influenceeNodes.emplace_back( n, n -> influencerNodes.begin() );
+    }
     buildInfluenceNetworkAux( root, node -> ne, depth + 1 );
     buildInfluenceNetworkAux( root, node -> nw, depth + 1 );
     buildInfluenceNetworkAux( root, node -> se, depth + 1 );
@@ -395,14 +397,16 @@ void addNeighborsThatNeedToBeSplit( std::list< QuadTreeNodeStruct *> &leaves,
         leaves.push_back( western );
 }
 
-void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::list< QuadTreeNodeStruct * > &leaves )
+void leafQuery( const AABB2DType &AABB, QuadTreeNodeStruct *node, std::vector< QuadTreeNodeStruct * > &leaves )
 {
     if ( !node )
         return;
     if ( !AABB2DIntersection( AABB, node -> state.domain ) )
         return;
-    if ( isLeaf( node ) )
+    if ( isLeaf( node ) ) {
         leaves.push_back( node );
+        return;
+    }
     leafQuery( AABB, node -> ne, leaves );
     leafQuery( AABB, node -> nw, leaves );
     leafQuery( AABB, node -> se, leaves );
