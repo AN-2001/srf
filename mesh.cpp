@@ -101,7 +101,7 @@ MeshStruct meshBuild( const Polyline2DType &boundary,
     }
     in.holelist = inHoles.data();
 
-    char switches[] = "zpq45Y";
+    char switches[] = "zpY";
 
     triangulate(switches, &in, &out, nullptr);
 

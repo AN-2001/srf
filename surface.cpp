@@ -61,8 +61,8 @@ SurfaceEvalStruct SurfaceClass::operator()( const Point2DType &point )
     RealType dist = curveQuery.approxDistToBoundary( point );
     Vector2DType distGrad = curveQuery.approxDistToBoundaryGradient( point );
 
-    RealType fallOff = 1.0 - computeGaussian( dist, 0.0, 0.05 );
-    Vector2DType fallOffGrad = distGrad * ( -computeGaussianDerivative( dist, 0.0, 0.05 ) );
+    RealType fallOff = 1.0 - computeGaussian( dist, 0.0, blendingRadius );
+    Vector2DType fallOffGrad = distGrad * ( -computeGaussianDerivative( dist, 0.0, blendingRadius ) );
 
     RealType baseline = curveQuery.approxHeightOnClosestBoundary( point );
 
@@ -163,8 +163,8 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
                      domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v };
 
     ret -> state.mu = loc;
-    ret -> state.sigma = 0.15 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = 0.25;
+    ret -> state.sigma = std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
+    ret -> state.coefficient = ( ( rand() % 1000 ) / 1000.0 - 0.5 ) * 0.25;
     ret -> influencerNodes = {};
 
     return ret;

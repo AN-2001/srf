@@ -119,14 +119,14 @@ class LibSrfClass
             pointsInHoles.push_back( pointInHole );
         }
 
-        void prepare( int maxQuadTreeDepth )
+        void prepare( int maxQuadTreeDepth, RealType boundaryBlendingRadius )
         {
             std::vector< Polyline3DType > curves;
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
             std::cerr << LOG_TAG "Built query structure.\n";
             query = Curve2DQueriesClass( curves, queryGridSizes, curveSubDivisonMaxDist );
-            srf = SurfaceClass( query, maxQuadTreeDepth );
+            srf = SurfaceClass( query, maxQuadTreeDepth, boundaryBlendingRadius );
             std::cerr << LOG_TAG "Built surface.\n";
             buildMesh();
             std::cerr << LOG_TAG "Built mesh.\n";
@@ -268,8 +268,8 @@ PYBIND11_MODULE( libSrf, m ) {
     py::class_<LibSrfClass>(m, "LibSrfClass")
         .def( 
                 py::init< RealType, RealType >(),
-                py::arg( "curveSubDivisonMaxDist" ) = 0.1,
-                py::arg( "queryGridSizes" ) = 0.1
+                py::arg( "curveSubDivisonMaxDist" ),
+                py::arg( "queryGridSizes" )
         )
         .def(
             "setBoundary",
@@ -293,7 +293,8 @@ PYBIND11_MODULE( libSrf, m ) {
         .def( 
             "prepare",
             &LibSrfClass::prepare,
-            py::arg( "maxQuadTreeDepth" ) = 5,
+            py::arg( "maxQuadTreeDepth" ),
+            py::arg( "boundaryBlendingRadius" ),
             "Prepare the underlying systems to be able to work with the surface."
         )
         .def(

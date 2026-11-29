@@ -67,6 +67,7 @@ struct SurfaceClass {
         Curve2DQueriesClass curveQuery;
         QuadTreeNodeStruct *treeRoot;
         std::list< QuadTreeNodeStruct * > nodeList;
+        RealType blendingRadius;
 
     void buildDownToDepth( std::size_t depth );
 
@@ -74,13 +75,16 @@ struct SurfaceClass {
     SurfaceClass() :
         curveQuery{},
         treeRoot( nullptr ),
-        nodeList()
+        nodeList(),
+        blendingRadius( 0.0 )
     {}
 
-    SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth ) :
+    SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth, RealType blendingRadius ) :
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
-        nodeList() {
+        nodeList(),
+        blendingRadius( blendingRadius ) 
+    {
             buildDownToDepth( maxDepth );
     }
 
@@ -90,7 +94,8 @@ struct SurfaceClass {
     SurfaceClass( SurfaceClass &&other ) :
         curveQuery( std::move( other.curveQuery ) ),
         treeRoot( std::exchange( other.treeRoot, nullptr ) ),
-        nodeList( std::move( other.nodeList ) )
+        nodeList( std::move( other.nodeList ) ),
+        blendingRadius( other.blendingRadius )
     {}
 
     SurfaceClass &operator=( SurfaceClass &&other )
@@ -100,6 +105,7 @@ struct SurfaceClass {
         curveQuery = std::move( other.curveQuery );
         treeRoot = std::exchange( other.treeRoot, nullptr );
         nodeList = std::move( other.nodeList );
+        blendingRadius = other.blendingRadius;
         return *this;
     }
 
