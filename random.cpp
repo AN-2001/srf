@@ -34,3 +34,9 @@ Vector2DType uniformUnitSquareSampler()
 {
     return { dist( gen ), dist( gen ) };
 }
+
+std::size_t uniformIntegerSample( std::size_t n )
+{
+    std::uniform_int_distribution< std::size_t > dist( 0, n + 1 );
+    return dist( gen );
+}

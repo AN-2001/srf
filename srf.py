@@ -20,17 +20,7 @@ def convert_ppm_to_png( input_dir ):
     print( f"Deleted {len( frames )} PPM files." )
 
 
-srf = libSrf.LibSrfClass( 0.1, 0.005 )
-
-srf.setPalette([
-    libSrf.RGB( 35,  45,  65),  # Deep navy
-    libSrf.RGB( 55,  95, 125),  # Slate blue
-    libSrf.RGB( 65, 145, 155),  # Scientific teal
-    libSrf.RGB(105, 165, 135),  # Muted green
-    libSrf.RGB(205, 165,  95),  # Warm amber
-    libSrf.RGB(195, 115,  95),  # Muted coral
-    libSrf.RGB(155, 125, 175)   # Soft violet
-])
+srf = libSrf.LibSrfClass( 0.1, 0.1 )
 
 polyline = []
 hole = []
@@ -51,9 +41,9 @@ for i in range( 256 ):
 srf.setBoundary( polyline )
 # srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( 4, 4 )
+srf.setPoissonDiskSampling( 0.1, 40 )
 
-srf.prepare( 7, 0.1 )
+srf.prepare( 5, 0.1 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
