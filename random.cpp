@@ -1,0 +1,36 @@
+#include "random.h"
+#include <random>
+
+static std::random_device rd{};
+static std::mt19937 gen{ rd() };
+static std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
+static constexpr RealType pi = std::numbers::pi_v< RealType >;
+
+Vector2DType uniformAnnulusSampler( RealType r )
+{
+    RealType u = dist( gen ),
+             v = dist( gen ),
+             rho = r * std::sqrt( 1 + 3 * u ),
+             theta = v * pi * 2;
+    return { rho * cos( theta ), rho * sin( theta ) };
+}
+
+RealType uniformUnitIntervalSampler()
+{
+    return dist( gen );
+}
+
+Vector2DType uniformUnitCircleSampler()
+{
+    RealType u = dist(gen),
+             v = dist(gen),
+             rho = std::sqrt(u),
+             theta = v * pi * 2;
+
+    return { rho * cos(theta), rho * sin(theta) };
+}
+
+Vector2DType uniformUnitSquareSampler()
+{
+    return { dist( gen ), dist( gen ) };
+}

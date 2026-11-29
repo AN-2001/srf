@@ -5,24 +5,10 @@
 #include <algorithm>
 #include <cmath>
 #include <mdspan>
-#include <random>
+#include "random.h"
 #include <stack>
 #include <unordered_set>
 #include <vector>
-
-static std::random_device rd{};
-static std::mt19937 gen{ rd() };
-static std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
-static constexpr RealType pi = std::numbers::pi_v< RealType >;
-
-static inline Vector2DType uniformAnnulusSampler( RealType r )
-{
-    RealType u = dist( gen ),
-             v = dist( gen ),
-             rho = r * std::sqrt( 1 + 3 * u ),
-             theta = v * pi * 2;
-    return { rho * cos( theta ), rho * sin( theta ) };
-}
 
 /* TODO: Consider builder a better abstraction here, not high priority since the mess is well contained. */
 PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
@@ -165,17 +151,14 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
             for ( j = 0; j < colPerNode; ++j ) {
                 RealType v = ( RealType( j ) / (colPerNode - 1 ) );
                 RealType u = ( RealType( i ) / (rowPerNode - 1 ) );
-                RealType rx = (rand() % 100) / 100.0;
-                RealType ry = (rand() % 100) / 100.0;
 
                 Point2DType p( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * v, 
                                domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * u );
                 if ( unique.find( p ) != unique.end() )
                     continue;
                 unique.insert( p );
-
-                p.x += rx * scaling;
-                p.y += ry * scaling;
+                
+                p = p + uniformUnitCircleSampler() * scaling;
 
                 p.x = std::clamp( p.x, domain[ 0 ].x, domain[ 1 ].x );
                 p.y = std::clamp( p.y, domain[ 0 ].y, domain[ 1 ].y );

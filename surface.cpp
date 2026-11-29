@@ -2,6 +2,7 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
+#include "random.h"
 #include <cstddef>
 #include <vector>
 
@@ -157,14 +158,14 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    RealType u = ( rand() % 1000 ) / 1000.0;
-    RealType v = ( rand() % 1000 ) / 1000.0;
-    Point2DType loc{ domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u,
-                     domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v };
+    Vector2DType randVec = uniformUnitSquareSampler();
+
+    Point2DType loc{ domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * randVec.x,
+                     domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * randVec.y };
 
     ret -> state.mu = loc;
     ret -> state.sigma = std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = ( ( rand() % 1000 ) / 1000.0 - 0.5 ) * 0.25;
+    ret -> state.coefficient = ( uniformUnitIntervalSampler() - 0.5 ) * 0.25;
     ret -> influencerNodes = {};
 
     return ret;

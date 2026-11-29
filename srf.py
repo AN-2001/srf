@@ -39,21 +39,16 @@ srf.addHole( hole, ( 0.0, 0.0 ) )
 srf.setAdaptiveSampling( 4, 4 )
 
 srf.prepare( 8, 0.08 )
-transforms = []
 
-for i in range( 100 ):
-    t = ( i / 100.0 )
-    isoX = math.pi / 4.0;
-    isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
-    trans = ( 
-            libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
-            libSrf.MatScale( 150 ) @ 
-            libSrf.MatRotateZ( isoZ  ) @ 
-            libSrf.MatRotateY( math.pi / 4.0 ) @
-            libSrf.MatRotateX( isoX ) @
-            libSrf.MatRotateZ( math.pi * 2.0 * t )
-           )
-    transforms.append( trans )
+isoX = math.pi / 4.0;
+isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
+trans = ( 
+        libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
+        libSrf.MatScale( 150 ) @ 
+        libSrf.MatRotateZ( isoZ  ) @ 
+        libSrf.MatRotateY( math.pi / 4.0 ) @
+        libSrf.MatRotateX( isoX )
+       )
 
-srf.render( "output/output%03d.ppm", transforms, -1.0, False )
+srf.render( "output/output.ppm", trans, -1.0, False )
 convert_ppm_to_png( './output' )
