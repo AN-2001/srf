@@ -6,3 +6,4 @@ compile_commands.json
 *.ppm
 *.png
 *.mp4
+/__pycache__
