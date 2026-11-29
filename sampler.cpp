@@ -30,26 +30,25 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
 {
     PointCloudType ret;
     const RealType gridSize = r / std::sqrt( 2 );
-    const RealType rr = r * r;
-    std::vector< char > backgroundFlags( query.gridHeight * query.gridWidth, 0 );
-    std::vector< Point2DType > backgroundGrid( query.gridHeight * query.gridWidth );
+    std::size_t gridHeight = std::ceil( ( query.AABB[ 1 ].y - query.AABB[ 0 ].y  ) / gridSize );
+    std::size_t gridWidth = std::ceil( ( query.AABB[ 1 ].y - query.AABB[ 0 ].y  ) / gridSize );
 
-    std::mdspan< char, std::dextents< std::size_t, 2 > > flagsView( backgroundFlags.data(), query.gridHeight, query.gridWidth );
-    std::mdspan< Point2DType, std::dextents< std::size_t, 2 > > gridView( backgroundGrid.data(), query.gridHeight, query.gridWidth );
+    std::vector< char > backgroundFlags( gridHeight * gridWidth, 0 );
+    std::vector< Point2DType > backgroundGrid( gridHeight * gridWidth );
+
+    std::mdspan< char, std::dextents< std::size_t, 2 > > flagsView( backgroundFlags.data(), gridHeight, gridWidth );
+    std::mdspan< Point2DType, std::dextents< std::size_t, 2 > > gridView( backgroundGrid.data(), gridHeight, gridWidth );
 
     auto coordsToGrid = [&]( const Point2DType &p ) -> std::pair< std::size_t, std::size_t > {
         const auto i = std::min( static_cast< std::size_t >(
-            ( p.y - query.AABB[0].y ) / gridSize), query.gridHeight - 1 );
+            ( p.y - query.AABB[0].y ) / gridSize), gridHeight - 1 );
         const auto j = std::min( static_cast< std::size_t >(
-            ( p.x - query.AABB[0].x ) / gridSize), query.gridWidth - 1 );
+            ( p.x - query.AABB[0].x ) / gridSize), gridWidth - 1 );
         return {i, j};
-    };
-    auto distSqr = [&]( const Point2DType &p1, const Point2DType &p2 ) -> RealType {
-        return ( p1.x - p2.x ) * ( p1.x - p2.x ) + ( p1.y - p2.y ) * ( p1.y - p2.y );
     };
 
     std::stack< Point2DType > activeList;
-    for ( const auto &c : query.projections ) {
+    for ( const auto &c : query.subdividedProjections ) {
         for ( const auto &p : c ) {
             const auto &[ i, j ] = coordsToGrid( p );
             activeList.push( p );
@@ -68,15 +67,15 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
                 continue;
 
             const auto &[ i, j ] = coordsToGrid( sample );
-            if (                                                         flagsView[ i, j ] || 
-                ( i < query.gridHeight - 1 &&                            flagsView[ i + 1, j ] && distSqr( sample, gridView[ i + 1, j ] ) < rr ) ||
-                ( j < query.gridWidth - 1 &&                             flagsView[ i, j + 1 ] && distSqr( sample, gridView[ i, j + 1 ] ) < rr ) ||
-                ( i > 0 &&                                               flagsView[ i - 1, j ] && distSqr( sample, gridView[ i - 1, j ] ) < rr ) ||
-                ( j > 0 &&                                               flagsView[ i, j - 1 ] && distSqr( sample, gridView[ i, j - 1 ] ) < rr ) ||
-                ( i < query.gridHeight - 1 && j < query.gridWidth - 1 && flagsView[ i + 1, j + 1 ] && distSqr( sample, gridView[ i + 1, j + 1 ] ) < rr ) ||
-                ( i < query.gridHeight - 1 && j > 0 &&                   flagsView[ i + 1, j - 1 ] && distSqr( sample, gridView[ i + 1, j - 1 ] ) < rr ) ||
-                ( i > 0 && j < query.gridWidth - 1 &&                    flagsView[ i - 1, j + 1 ] && distSqr( sample, gridView[ i - 1, j + 1 ] ) < rr ) ||
-                ( i > 0 && j > 0 &&                                      flagsView[ i - 1, j - 1 ] && distSqr( sample, gridView[ i - 1, j - 1 ] ) < rr )
+            if (                                             flagsView[ i, j ] || 
+                ( i < gridHeight - 1 &&                      flagsView[ i + 1, j ] && vector2Dlen( sample - gridView[ i + 1, j ] ) < r ) ||
+                ( j < gridWidth - 1 &&                       flagsView[ i, j + 1 ] && vector2Dlen( sample - gridView[ i, j + 1 ] ) < r ) ||
+                ( i > 0 &&                                   flagsView[ i - 1, j ] && vector2Dlen( sample - gridView[ i - 1, j ] ) < r ) ||
+                ( j > 0 &&                                   flagsView[ i, j - 1 ] && vector2Dlen( sample - gridView[ i, j - 1 ] ) < r ) ||
+                ( i < gridHeight - 1 && j < gridWidth - 1 && flagsView[ i + 1, j + 1 ] && vector2Dlen( sample - gridView[ i + 1, j + 1 ] ) < r ) ||
+                ( i < gridHeight - 1 && j > 0 &&             flagsView[ i + 1, j - 1 ] && vector2Dlen( sample - gridView[ i + 1, j - 1 ] ) < r ) ||
+                ( i > 0 && j < gridWidth - 1 &&              flagsView[ i - 1, j + 1 ] && vector2Dlen( sample - gridView[ i - 1, j + 1 ] ) < r ) ||
+                ( i > 0 && j > 0 &&                          flagsView[ i - 1, j - 1 ] && vector2Dlen( sample - gridView[ i - 1, j - 1 ] ) < r )
                ) 
                 continue;
 

@@ -132,20 +132,12 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( std::list< QuadTreeNodeStruct *
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    // auto loc = Point2DType{ domain[ 0 ].x + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].x - domain[ 0 ].x ),
-    //              domain[ 0 ].y + ( rand() % 1000 / 1000.0 ) * ( domain[ 1 ].y - domain[ 0 ].y ) };
-
-
-    // ret -> state.mu = loc;
-    // ret -> state.sigma = 0.67 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    // ret -> state.coefficient = ( rand() % 1000 / 1000.0 ) * 0.05;
-    
     auto loc = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5;
-
     ret -> state.mu = loc;
     ret -> state.sigma = 0.15 * std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
     ret -> state.coefficient = 0.5;
     ret -> influencerNodes = {};
+
     return ret;
 }
 
@@ -165,12 +157,12 @@ constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( std::list< QuadTreeNodeStruc
     AABB2DType sw{ { { AABB[ 0 ].x, mid.y }, { mid.x, AABB[ 1 ].y } } };
     AABB2DType se{ mid, AABB[ 1 ] };
 
-
-    root -> nw = buildQuadTreeToDepth( list, curveQuery, nw, depth - 1 );
-    root -> ne = buildQuadTreeToDepth( list, curveQuery, ne, depth - 1 );
-    root -> sw = buildQuadTreeToDepth( list, curveQuery, sw, depth - 1 );
-    root -> se = buildQuadTreeToDepth( list, curveQuery, se, depth - 1 );
-
+    if ( curveQuery.AABB2DIntersection( AABB ) ) {
+        root -> nw = buildQuadTreeToDepth( list, curveQuery, nw, depth - 1 );
+        root -> ne = buildQuadTreeToDepth( list, curveQuery, ne, depth - 1 );
+        root -> sw = buildQuadTreeToDepth( list, curveQuery, sw, depth - 1 );
+        root -> se = buildQuadTreeToDepth( list, curveQuery, se, depth - 1 );
+    }
     return root;
 }
 

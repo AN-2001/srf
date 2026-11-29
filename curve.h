@@ -33,8 +33,10 @@ AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline );
 
 class Curve2DQueriesClass {
     private:
-        std::vector< Polyline3DType > curves;
-        std::vector< Polyline2DType > projections;
+        std::vector< Polyline3DType > originalCurves;
+        std::vector< Polyline2DType > originalProjections;
+        std::vector< Polyline3DType > subdividedCurves;
+        std::vector< Polyline2DType > subdividedProjections;
         RealType gridSize;
         std::size_t gridWidth;
         std::size_t gridHeight;
@@ -55,13 +57,19 @@ class Curve2DQueriesClass {
         AABB2DType AABB;
         Curve2DQueriesClass() = default;
 
-        Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize ) :
-            curves( curves ),
+        Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize, RealType maxSubdivisionDist ) :
+            originalCurves( curves ),
             gridSize( gridSize )
         {
-            for ( const auto &c : curves )
-                projections.push_back( projectCurve( c ) );
-            AABB = computeAABB( projections );
+            for ( const auto &c : originalCurves ) {
+                subdividedCurves.push_back( subdivideCurveUsingPlanarDist( c, maxSubdivisionDist ) );
+                originalProjections.push_back( projectCurve( c ) );
+            }
+
+            for ( const auto &c : subdividedCurves )
+                subdividedProjections.push_back( projectCurve( c ) );
+
+            AABB = computeAABB( originalProjections );
             gridWidth = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].x - AABB[ 0 ].x ) / gridSize ) + 1 );
             gridHeight = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].y - AABB[ 0 ].y ) / gridSize ) + 1 );
             buildDistGrid();
@@ -83,15 +91,15 @@ class Curve2DQueriesClass {
         [[nodiscard]] RealType approxHeightOnClosestBoundary( const Point2DType &p ) const;
         [[nodiscard]] Vector2DType approxDistToBoundaryGradient( const Point2DType &p ) const;
         [[nodiscard]] Vector2DType approxHeightOnClosestBoundaryGradient( const Point2DType &p ) const;
-
+        [[nodiscard]] bool AABB2DIntersection( const AABB2DType &AABB ) const;
         [[nodiscard]] Point3DType sampleCurve( std::size_t id, std::size_t indx ) const 
         {
-            return curves[ id ][ indx ];
+            return subdividedCurves[ id ][ indx ];
         }
 
         [[nodiscard]] std::vector< Polyline2DType > &getProjections()
         {
-            return projections;
+            return subdividedProjections;
         }
 
         /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */

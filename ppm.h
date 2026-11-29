@@ -101,6 +101,10 @@ struct alignas( std::uint32_t ) ColorStruct {
             g = c1.g * (1.0 - f) + c2.g * f;
             b = c1.b * (1.0 - f) + c2.b * f;
         }
+    static uint32_t RGB( uint8_t r, uint8_t g, uint8_t b )
+    {
+        return ensureBigEndian( r | ( g << 8 ) | ( b << 16 ) );
+    }
 
 };
 

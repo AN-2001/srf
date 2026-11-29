@@ -84,7 +84,7 @@ void Curve2DQueriesClass::buildDistGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            gridView[ i, j ] = exactDistToBoundary( projections, p );
+            gridView[ i, j ] = exactDistToBoundary( subdividedProjections, p );
         }
     }
 }
@@ -96,7 +96,7 @@ void Curve2DQueriesClass::buildHeightGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            heightGridView[ i, j ] = exactClosesetHeightOnBoundary( curves, p );
+            heightGridView[ i, j ] = exactClosesetHeightOnBoundary( subdividedCurves, p );
         }
     }
 }
@@ -108,7 +108,7 @@ void Curve2DQueriesClass::buildDistGradGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            distGradGridView[ i, j ] = exactDistToBoundaryGradient( projections, p );
+            distGradGridView[ i, j ] = exactDistToBoundaryGradient( subdividedProjections, p );
         }
     }
 
@@ -121,7 +121,7 @@ void Curve2DQueriesClass::buildHeightGradGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            distGradGridView[ i, j ] = exactClosestHeightOnBoundaryGradient( curves, p );
+            distGradGridView[ i, j ] = exactClosestHeightOnBoundaryGradient( subdividedCurves, p );
         }
     }
 
@@ -130,7 +130,7 @@ void Curve2DQueriesClass::buildHeightGradGrid()
 bool Curve2DQueriesClass::isInside( const Point2DType &p ) const
 {
     bool inside = false;
-    for ( const auto &b : projections )
+    for ( const auto &b : originalProjections )
         inside = ::isInside( b, p, inside );
     return inside;
 }
@@ -414,4 +414,18 @@ static inline bool isInside(
     }
 
     return inside;
+}
+
+bool Curve2DQueriesClass::AABB2DIntersection( const AABB2DType &AABB ) const
+{
+    for ( const auto &c : originalProjections )
+    {
+        std::size_t i, j;
+        i = 0;
+        j = c.size() - 1;
+        for ( ; i < c.size(); j = i++ )
+            if ( AABB2DLineSegmentIntersection( AABB, c[ j ], c[ i ] ) )
+                    return true;
+    }
+    return false;
 }

@@ -81,7 +81,7 @@ struct SurfaceClass {
         curveQuery( curveQuery ), 
         treeRoot( nullptr ),
         nodeList() {
-            buildDownToDepth( 3 );
+            buildDownToDepth( 10 );
     }
 
     SurfaceClass( const SurfaceClass &other ) = delete;
@@ -115,6 +115,20 @@ struct SurfaceClass {
     {
         for ( const auto &iter : nodeList ) {
             auto &domain = iter -> state.domain;
+
+            std::array< Point2DType, 4 > corners = {
+                domain[ 0 ],
+                { domain[ 1 ].x, domain[ 0 ].y },
+                domain[ 1 ],
+                { domain[ 0 ].x, domain[ 1 ].y }
+            };
+
+            if ( !curveQuery.isInside( corners[ 0 ] ) ||
+                 !curveQuery.isInside( corners[ 1 ] ) ||
+                 !curveQuery.isInside( corners[ 2 ] ) ||
+                 !curveQuery.isInside( corners[ 3 ] ) )
+                 continue;
+
             Quad3DType quad = trans * AABB2DToQuad( domain, -0.5 );
             RenderQuadStruct q{ 
                 .vertices = { quad.topLeft + quad.v1 + quad.v2,

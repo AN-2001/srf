@@ -253,3 +253,116 @@ constexpr bool Point2DInCircle( const Point2DType &p, const CircleType &c )
 {
     return vector2Dlen( p - c.center ) < c.r;
 }
+
+constexpr bool AABB2DLineSegmentIntersection( const AABB2DType &AABB,
+                                              const Point2DType &p0,
+                                              const Point2DType &p1 )
+{
+    /* Either endpoint inside means intersection. */
+    if ( AABB2DPointInside( AABB, p0 ) ||
+         AABB2DPointInside( AABB, p1 ) )
+        return true;
+
+    /* Segment direction. */
+    const Vector2DType d = p1 - p0;
+
+    /* Parametric interval. */
+    RealType tmin = 0;
+    RealType tmax = 1;
+
+    /* AABB boundaries. */
+    const RealType xmin = AABB[ 0 ].x;
+    const RealType xmax = AABB[ 1 ].x;
+    const RealType ymin = AABB[ 0 ].y;
+    const RealType ymax = AABB[ 1 ].y;
+
+    /* Clip against each boundary. */
+    RealType p, q, t;
+
+    /* West. */
+    p = -d.x;
+    q = p0.x - xmin;
+
+    if ( p == 0 )
+    {
+        if ( q <= 0 )
+            return false;
+    }
+    else
+    {
+        t = q / p;
+
+        if ( p < 0 )
+            tmin = std::max( tmin, t );
+        else
+            tmax = std::min( tmax, t );
+    }
+
+    if ( tmin > tmax )
+        return false;
+
+    /* East. */
+    p = d.x;
+    q = xmax - p0.x;
+
+    if ( p == 0 )
+    {
+        if ( q < 0 )
+            return false;
+    }
+    else
+    {
+        t = q / p;
+
+        if ( p < 0 )
+            tmin = std::max( tmin, t );
+        else
+            tmax = std::min( tmax, t );
+    }
+
+    if ( tmin > tmax )
+        return false;
+
+    /* South. */
+    p = -d.y;
+    q = p0.y - ymin;
+
+    if ( p == 0 )
+    {
+        if ( q <= 0 )
+            return false;
+    }
+    else
+    {
+        t = q / p;
+
+        if ( p < 0 )
+            tmin = std::max( tmin, t );
+        else
+            tmax = std::min( tmax, t );
+    }
+
+    if ( tmin > tmax )
+        return false;
+
+    /* North. */
+    p = d.y;
+    q = ymax - p0.y;
+
+    if ( p == 0 )
+    {
+        if ( q < 0 )
+            return false;
+    }
+    else
+    {
+        t = q / p;
+
+        if ( p < 0 )
+            tmin = std::max( tmin, t );
+        else
+            tmax = std::min( tmax, t );
+    }
+
+    return tmin <= tmax;
+}

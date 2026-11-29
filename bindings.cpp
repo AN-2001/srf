@@ -14,9 +14,11 @@
 #include "mesh.h"
 #include "ppm.h"
 #include "surface.h"
+#include <cstdint>
 #include <fstream>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sys/types.h>
 #include <vector>
 namespace py = pybind11;
 
@@ -26,11 +28,11 @@ class LibSrfClass
     std::vector< Polyline3DType > holes;
     std::vector< Point2DType > pointsInHoles;
     Curve2DQueriesClass query;
-    SurfaceClass srf;
     MeshStruct mesh;
     RealType curveSubDivisonMaxDist;
     RealType pointSampleMaxDist;
     RealType queryGridSizes;
+    std::array< uint32_t, 7 > palette;
     private:
         void buildMesh()
         {
@@ -45,25 +47,32 @@ class LibSrfClass
         }
 
     public:
+
+    SurfaceClass srf;
+
         LibSrfClass( RealType curveSubDivisonMaxDist = 0.1,
                      RealType pointSampleMaxDist = 0.1,
                      RealType queryGridSizes = 0.1 ) :
             curveSubDivisonMaxDist( curveSubDivisonMaxDist ),
             pointSampleMaxDist( pointSampleMaxDist ),
-            queryGridSizes( queryGridSizes )
+            queryGridSizes( queryGridSizes ),
+            palette( defaultPalette )
         {
+        }
+
+        void setPalette( const std::array< uint32_t, 7 > &palette )
+        {
+            this -> palette = palette;
         }
 
         void setBoundary( const Polyline3DType &boundary )
         {
             this -> boundary = boundary;
-            this -> boundary = subdivideCurveUsingPlanarDist( this -> boundary, curveSubDivisonMaxDist );
         }
 
         void addHole( const Polyline3DType &hole, const Point2DType &pointInHole ) 
         {
             holes.push_back( hole );
-            holes.back() = subdivideCurveUsingPlanarDist( holes.back(), curveSubDivisonMaxDist );
             pointsInHoles.push_back( pointInHole );
         }
 
@@ -72,7 +81,7 @@ class LibSrfClass
             std::vector< Polyline3DType > curves;
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
-            query = Curve2DQueriesClass( curves, queryGridSizes );
+            query = Curve2DQueriesClass( curves, queryGridSizes, curveSubDivisonMaxDist );
             srf = SurfaceClass( query );
             buildMesh();
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
@@ -81,11 +90,12 @@ class LibSrfClass
 
         void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )
         {
-            PpmImgClass< 400, 400 > img;
-
+            PpmImgClass< 600, 800 > img;
 
             AABB3DType AABB = computeAABB( mesh );
             MeshStruct transformed = transform * mesh;
+
+            img.setPalette( this -> palette );
 
             for ( const auto &[ t1, t2, t3 ] : transformed.triangles ) {
                 Point3DType p0 = transformed.vertices[ t1 ];
@@ -202,6 +212,12 @@ PYBIND11_MODULE( libSrf, m ) {
             py::arg( "boundary" ),
             "Sets the boundary of the surface."
         )
+        .def(
+            "setPalette",
+            &LibSrfClass::setPalette,
+            py::arg( "palette" ),
+            "Sets the colour palette for rendering."
+        )
         .def( 
             "addHole",
             &LibSrfClass::addHole,
@@ -213,8 +229,8 @@ PYBIND11_MODULE( libSrf, m ) {
             "prepare",
             &LibSrfClass::prepare,
             "Prepare the underlying systems to be able to work with the surface."
-        ).
-        def(
+        )
+        .def(
             "render",
             py::overload_cast< const std::string&, const MatType&, RealType, bool >( &LibSrfClass::render ),
             py::arg( "filename" ),
@@ -222,8 +238,8 @@ PYBIND11_MODULE( libSrf, m ) {
             py::arg( "strokeColour" ) = -1,
             py::arg( "drawQuadTree" ) = false,
             "Render a single frame given a transform, only PPM files are currently supported."
-        ).
-        def(
+        )
+        .def(
             "render",
             py::overload_cast< const std::string&, const std::vector< MatType >&, RealType, bool >( &LibSrfClass::render ),
             py::arg( "filename" ),
@@ -231,7 +247,8 @@ PYBIND11_MODULE( libSrf, m ) {
             py::arg( "strokeColour" ) = -1,
             py::arg( "drawQuadTree" ) = false,
             "Render multiple frames given a sequence of transforms, numbering is automatic. Only PPMs files are currently supported."
-        );
+        )
+        .def_readonly( "surface", &LibSrfClass::srf );
     py::class_<MatType>(m, "MatType")
         .def("__matmul__", [](const MatType& a, const MatType& b)
         {
@@ -246,5 +263,14 @@ PYBIND11_MODULE( libSrf, m ) {
     m.def("MatReflect", &MatReflect);
     m.def("MatTranslate", &MatTranslate);
     m.def("MatTranspose", &MatTranspose);
-        ;
+    m.def( "RGB", &ColorStruct::RGB );
+    py::class_<SurfaceClass>(m, "SurfaceClass" )
+        .def( py::init<>() )
+        .def( "__call__", []( SurfaceClass &self, RealType x, RealType y ) {
+                auto res = self( Point2DType( x, y ) );
+                return py::make_tuple(
+                        res.value,
+                        py::make_tuple( res.gradient.x, res.gradient.y )
+                    );
+        });
 }
