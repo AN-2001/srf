@@ -176,15 +176,11 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     list.push_front( ret );
     ret -> listIter = list.begin();
 
-    Vector2DType randVec = uniformUnitSquareSampler();
-
-    Point2DType loc{ domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * randVec.x,
-                     domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * randVec.y };
-
-    ret -> state.mu = loc;
-    ret -> state.sigma = std::sqrt( (domain[ 1 ].x - domain[ 0 ].x) * (domain[ 1 ].y - domain[ 0 ].y) );
-    ret -> state.coefficient = ( uniformUnitIntervalSampler() - 0.5 ) * 0.25;
+    ret -> state.mu = Point2DType{ 0.0, 0.0 };
+    ret -> state.sigma = 0.0;
+    ret -> state.coefficient = 0.0;
     ret -> influencerNodes = {};
+    ret -> influenceeNodes = {};
 
     return ret;
 }

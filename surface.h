@@ -192,4 +192,48 @@ struct SurfaceClass {
         ConstIterator begin() const { return ConstIterator( nodeList.begin() ); }
         ConstIterator end() const { return ConstIterator( nodeList.end() ); }
 
+        class Iterator {
+            private:
+                std::list<QuadTreeNodeStruct*>::iterator iter;
+
+            public:
+                using iterator_category = std::forward_iterator_tag;
+                using value_type = QuadTreeNodeStruct;
+                using difference_type = std::ptrdiff_t;
+                using pointer = QuadTreeNodeStruct*;
+                using reference = QuadTreeNodeStruct&;
+
+                Iterator(std::list<QuadTreeNodeStruct*>::iterator iter)
+                    : iter(iter) {}
+
+                reference operator*() const { return **iter; }
+                pointer operator->() const { return *iter; }
+
+                Iterator& operator++()
+                {
+                    ++iter;
+                    return *this;
+                }
+
+                Iterator operator++(int)
+                {
+                    Iterator temp = *this;
+                    ++(*this);
+                    return temp;
+                }
+
+                bool operator==(const Iterator& other) const
+                {
+                    return iter == other.iter;
+                }
+
+                bool operator!=(const Iterator& other) const
+                {
+                    return !(*this == other);
+                }
+        };
+
+        Iterator begin() { return Iterator(nodeList.begin()); }
+        Iterator end()   { return Iterator(nodeList.end()); }
+
 };
