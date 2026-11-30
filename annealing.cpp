@@ -4,31 +4,30 @@
 #include "geom.h"
 #include "random.h"
 #include "surface.h"
+#include <cassert>
+#include <cmath>
 #include <cstdio>
 
 enum MovesEnum {
     MOVE_MU,
-    MOVE_SIGMA,
-    MOVE_COEFFICIENT
+    MOVE_COEFFICIENT,
+    MOVE_SIGMA
 };
-
-static constexpr std::size_t INTEGRATION_ROWS = 6;
-static constexpr std::size_t INTEGRATION_COLS = 6;
 
 static inline Point2DType applyBoundaryConditions( const AABB2DType &domain,
                                      const Point2DType &point );
-static inline void scramble( const Curve2DQueriesClass &curveQuery,
+inline void scramble( const Curve2DQueriesClass &curveQuery,
                              SurfaceClass &surface );
-
-static inline RealType computeIntegral( const Curve2DQueriesClass &curveQuery,
-                             SurfaceClass &surface,
-                             const AABB2DType &AABB );
 
 static inline RealType computeDelta( const Curve2DQueriesClass &curveQuery,
                              SurfaceClass &surface,
                              QuadTreeNodeStruct *node,
                              StateComponentStruct &proposal,
                              const AABB2DType &AABB );
+static inline RealType wrap(
+    RealType value,
+    RealType lower,
+    RealType upper );
 
 annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                     SurfaceClass &surface,
@@ -46,7 +45,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
 
     ret.integrals.reserve( n );
 
-    ret.integrals.push_back( computeIntegral( curveQuery, surface, curveQuery.AABB ) );
+    ret.integrals.push_back( surface.computeIntegral() );
 
     RealType beta = betaStart;
     bool recomputeInfluence;
@@ -56,16 +55,33 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
             RealType t = RealType( i - burnIn ) / ( cooling - 1 );
             beta = betaStart + ( betaEnd - betaStart ) * t;
         }
+        QuadTreeNodeStruct *node;
+        AABB2DType domain;
+        std::array< Point2DType, 4 > corners;
 
-        QuadTreeNodeStruct *node = surface.getRandomNode();
-        AABB2DType &domain = node -> state.domain;
+        do {
+            node = surface.getRandomNode();
+            domain = node -> state.domain;
+            corners = {
+                domain[ 0 ],
+                { domain[ 1 ].x, domain[ 0 ].y },
+                domain[ 1 ],
+                { domain[ 0 ].x, domain[ 1 ].y }
+            };
+        }  while ( !curveQuery.isInside( corners[ 0 ] ) ||
+             !curveQuery.isInside( corners[ 1 ] ) ||
+             !curveQuery.isInside( corners[ 2 ] ) ||
+             !curveQuery.isInside( corners[ 3 ] ) );
 
-        RealType area = ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y );
-        RealType scaler = std::sqrt( area );
+        RealType a = RealType( i ) / n;
+
+        RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
+        assert( scaler > 0 && std::isfinite( scaler ) );
+
 
         StateComponentStruct proposal = node -> state;
 
-        CircleType prevInfluence = CircleType( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
+        CircleType prevInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
 
         int move = uniformIntegerSample( 3 );
         recomputeInfluence = false;
@@ -78,23 +94,24 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                 recomputeInfluence = true;
                 break;
             }
-            case MOVE_SIGMA:
-                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler;
-                proposal.sigma = std::abs( proposal.sigma );
-                recomputeInfluence = true;
-                break;
             case MOVE_COEFFICIENT:
-                proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler;
+                proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * std::exp( -a * 0.005 );
+                proposal.coefficient = wrap( proposal.coefficient, 0, scaler * 5.0 );
+                break;
+            case MOVE_SIGMA:
+                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * std::exp( -a * 0.005 );
+                proposal.sigma = wrap( proposal.sigma, scaler, scaler * 4.0 );
+                recomputeInfluence = true;
                 break;
         }
 
-        CircleType newInfluence = CircleType( proposal.mu, proposal.sigma * INFLUENCE_RADIUS );
-        CircleType integrationCircle = circleUnion( prevInfluence, newInfluence );
+        CircleType newInfluence( proposal.mu, proposal.sigma * INFLUENCE_RADIUS );
+        AABB2DType integrationRegon = AABB2DUnion( computeAABB( prevInfluence ), computeAABB( newInfluence ) );
         RealType delta = computeDelta( curveQuery,
                                        surface,
                                        node,
                                        proposal,
-                                       computeAABB( integrationCircle ) );
+                                       integrationRegon );
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);
@@ -110,7 +127,6 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
         }
 
         if ( i % 1000 == 0 ) {
-            // std::fprintf( stderr, "Done with iteration %lu out of %lu, accumulated integral %f, real integral %f \n", i, n, ret.integrals.back(), computeIntegral( curveQuery, surface, curveQuery.AABB ) );
             std::fprintf( stderr, "Done with iteration %lu out of %lu, accumulated integral %f\n", i, n, ret.integrals.back() );
         }
     }
@@ -124,6 +140,7 @@ void scramble( const Curve2DQueriesClass &curveQuery,
     for ( auto &n : surface )
     {
         AABB2DType &domain = n -> state.domain;
+
         std::array< Point2DType, 4 > corners = {
             domain[ 0 ],
             { domain[ 1 ].x, domain[ 0 ].y },
@@ -136,66 +153,17 @@ void scramble( const Curve2DQueriesClass &curveQuery,
              !curveQuery.isInside( corners[ 3 ] ) )
             continue;
 
-        RealType area = ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y );
-        RealType scaler = std::sqrt( area );
+        Vector2DType rv = uniformUnitSquareSampler();
+        Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
+                         domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
 
-        Vector2DType rvec = uniformUnitSquareSampler();
-        n -> state.coefficient = ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler ;
-        n -> state.sigma = uniformUnitIntervalSampler() * scaler;
-        n -> state.mu = { domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rvec.x,
-                          domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rvec.y };
+        RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
+        n -> state.coefficient = uniformUnitIntervalSampler() * scaler;
+        n -> state.sigma = uniformUnitIntervalSampler() * scaler + scaler;
+        n -> state.mu = loc;
+                        
     }
     surface.recomputeInfluenceNetwork();
-}
-
-static inline RealType computeIntegral( const Curve2DQueriesClass &curveQuery,
-                             SurfaceClass &surface,
-                             const AABB2DType &AABB )
-{
-    const auto &leaves = surface.leafQuery( AABB );
-    RealType res = 0.0;
-
-    for ( const auto &n : leaves ) {
-        AABB2DType &domain = n -> state.domain;
-        std::array< Point2DType, 4 > corners = {
-            domain[ 0 ],
-            { domain[ 1 ].x, domain[ 0 ].y },
-            domain[ 1 ],
-            { domain[ 0 ].x, domain[ 1 ].y }
-        };
-        if ( !curveQuery.isInside( corners[ 0 ] ) ||
-             !curveQuery.isInside( corners[ 1 ] ) ||
-             !curveQuery.isInside( corners[ 2 ] ) ||
-             !curveQuery.isInside( corners[ 3 ] ) )
-            continue;
-        for ( std::size_t i = 0; i < INTEGRATION_ROWS; ++i ) {
-            for ( std::size_t j = 0; j < INTEGRATION_COLS; ++j ) {
-                RealType u0 = RealType( i ) / INTEGRATION_ROWS;
-                RealType v0 = RealType( j ) / INTEGRATION_COLS;
-
-                RealType u1 = RealType( i + 1 ) / INTEGRATION_ROWS;
-                RealType v1 = RealType( j + 1 ) / INTEGRATION_COLS;
-
-                Point2DType p0 = {
-                    domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
-                    domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0
-                }, p1 = {
-                    domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
-                    domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1
-                };
-                Point2DType mid = p0 + ( p1 - p0 ) * 0.5;
-                RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
-
-                auto eval = surface( mid );
-
-                RealType val = std::sqrt( 1 + vector2DdotProduct( eval.gradient, eval.gradient ) );
-
-                res += area * val;
-            }
-        }
-    }
-    return res;
-
 }
 
 static inline RealType computeDelta( const Curve2DQueriesClass &curveQuery,
@@ -220,38 +188,10 @@ static inline RealType computeDelta( const Curve2DQueriesClass &curveQuery,
              !curveQuery.isInside( corners[ 2 ] ) ||
              !curveQuery.isInside( corners[ 3 ] ) )
             continue;
-        for ( std::size_t i = 0; i < INTEGRATION_ROWS; ++i ) {
-            for ( std::size_t j = 0; j < INTEGRATION_COLS; ++j ) {
-                RealType u0 = RealType( i ) / INTEGRATION_ROWS;
-                RealType v0 = RealType( j ) / INTEGRATION_COLS;
 
-                RealType u1 = RealType( i + 1 ) / INTEGRATION_ROWS;
-                RealType v1 = RealType( j + 1 ) / INTEGRATION_COLS;
-
-                Point2DType p0 = {
-                    domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
-                    domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0
-                }, p1 = {
-                    domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
-                    domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1
-                };
-                Point2DType mid = p0 + ( p1 - p0 ) * 0.5;
-                RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
-
-                auto baseline = surface( mid, node );
-                auto eval0 = surface.evalSingleState( node -> state, mid );
-                auto eval1 = surface.evalSingleState( proposal, mid );
-
-                Vector2DType grad0 = baseline.gradient + eval0.gradient;
-                Vector2DType grad1 = baseline.gradient + eval1.gradient;
-
-                RealType val0 = std::sqrt( 1 + vector2DdotProduct( grad0, grad0 ) );
-                RealType val1 = std::sqrt( 1 + vector2DdotProduct( grad1, grad1 ) );
-
-                res += area * ( val1 - val0 );
-            }
-        }
+        res += surface.integrateDiff( domain, node, proposal );
     }
+
     return res;
 }
 
@@ -264,4 +204,20 @@ Point2DType applyBoundaryConditions( const AABB2DType &domain,
     dist.x = std::fmod( std::fmod( dist.x, width ) + width, width );
     dist.y = std::fmod( std::fmod( dist.y, height ) + height, height );
     return domain[ 0 ] + dist;
+}
+
+RealType wrap(
+    RealType value,
+    RealType lower,
+    RealType upper )
+{
+    RealType range = upper - lower;
+    assert( range > EPS );
+
+    RealType x = std::fmod( value - lower, range );
+
+    if ( x < 0.0 )
+        x += range;
+
+    return lower + x;
 }

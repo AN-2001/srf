@@ -55,7 +55,7 @@ struct StateComponentStruct {
 struct QuadTreeNodeStruct {
     StateComponentStruct state;
     QuadTreeNodeStruct *parent, *ne, *nw, *sw, *se;
-    QuadTreeListIter listIter;
+    QuadTreeListIter listIter, leafListIter;
     std::list< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
     std::vector< InfluenceeData > influenceeNodes; /* Stores nodes that are affected by this node, and a list iterator to make deletion faster. */
 };
@@ -70,15 +70,20 @@ struct SurfaceClass {
         Curve2DQueriesClass curveQuery;
         QuadTreeNodeStruct *treeRoot;
         std::list< QuadTreeNodeStruct * > nodeList;
+        std::list< QuadTreeNodeStruct * > leafList;
         RealType blendingRadius;
 
-        void buildDownToDepth( std::size_t depth );
+        void buildDownToDepth( int depth );
+
+        static constexpr int QUADRATURE_WIDTH = 2;
+        static constexpr int QUADRATURE_HEIGHT = 2;
 
     public:
         SurfaceClass() :
             curveQuery{},
             treeRoot( nullptr ),
             nodeList(),
+            leafList(),
             blendingRadius( 0.0 )
             {}
 
@@ -86,6 +91,7 @@ struct SurfaceClass {
             curveQuery( curveQuery ), 
             treeRoot( nullptr ),
             nodeList(),
+            leafList(),
             blendingRadius( blendingRadius ) 
     {
         buildDownToDepth( maxDepth );
@@ -98,6 +104,7 @@ struct SurfaceClass {
             curveQuery( std::move( other.curveQuery ) ),
             treeRoot( std::exchange( other.treeRoot, nullptr ) ),
             nodeList( std::move( other.nodeList ) ),
+            leafList( std::move( other.leafList ) ),
             blendingRadius( other.blendingRadius )
     {}
 
@@ -108,6 +115,7 @@ struct SurfaceClass {
             curveQuery = std::move( other.curveQuery );
             treeRoot = std::exchange( other.treeRoot, nullptr );
             nodeList = std::move( other.nodeList );
+            leafList = std::move( other.leafList );
             blendingRadius = other.blendingRadius;
             return *this;
         }
@@ -136,7 +144,7 @@ struct SurfaceClass {
 
         void render( auto ppmView, auto &trans )
         {
-            for ( const auto &iter : nodeList ) {
+            for ( const auto &iter : leafList ) {
                 auto &domain = iter -> state.domain;
 
                 std::array< Point2DType, 4 > corners = {
@@ -145,9 +153,10 @@ struct SurfaceClass {
                     domain[ 1 ],
                     { domain[ 0 ].x, domain[ 1 ].y }
                 };
-                if ( !curveQuery.isInside( corners[ 0 ] ) ||
-                     !curveQuery.isInside( corners[ 1 ] ) ||
-                     !curveQuery.isInside( corners[ 2 ] ) ||
+
+                if ( !curveQuery.isInside( corners[ 0 ] ) &&
+                     !curveQuery.isInside( corners[ 1 ] ) &&
+                     !curveQuery.isInside( corners[ 2 ] ) &&
                      !curveQuery.isInside( corners[ 3 ] ) )
                     continue;
 
@@ -252,5 +261,133 @@ struct SurfaceClass {
 
         Iterator begin() { return Iterator(nodeList.begin()); }
         Iterator end()   { return Iterator(nodeList.end()); }
+
+    private:
+        inline RealType integrate( const AABB2DType& domain )
+        {
+            RealType result = 0.0;
+
+            for (int i = 0; i < QUADRATURE_WIDTH; ++i) {
+                for (int j = 0; j < QUADRATURE_HEIGHT; ++j) {
+                    RealType u0 = RealType( i ) / QUADRATURE_WIDTH;
+                    RealType v0 = RealType( j ) / QUADRATURE_HEIGHT;
+
+                    RealType u1 = RealType( i + 1 ) / QUADRATURE_WIDTH;
+                    RealType v1 = RealType( j + 1 ) / QUADRATURE_HEIGHT;
+
+                    Point2DType p0(
+                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
+                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0 );
+
+                    Point2DType p1(
+                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
+                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1 );
+                    Point2DType c = p0 + ( p1 - p0 ) * 0.5;
+
+
+                    auto eval = (*this)( c );
+                    RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
+                    RealType v = std::sqrt( 1 + vector2DdotProduct( eval.gradient, eval.gradient ) );
+                    result += v * area;
+                }
+            }
+
+            return result;
+
+        }
+
+    public:
+
+        inline RealType integrateDiff( const AABB2DType& domain, QuadTreeNodeStruct *node, StateComponentStruct &proposal )
+        {
+
+            RealType result = 0.0;
+
+            for (int i = 0; i < QUADRATURE_WIDTH; ++i) {
+                for (int j = 0; j < QUADRATURE_HEIGHT; ++j) {
+                    RealType u0 = RealType( i ) / QUADRATURE_WIDTH;
+                    RealType v0 = RealType( j ) / QUADRATURE_HEIGHT;
+
+                    RealType u1 = RealType( i + 1 ) / QUADRATURE_WIDTH;
+                    RealType v1 = RealType( j + 1 ) / QUADRATURE_HEIGHT;
+
+                    Point2DType p0(
+                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
+                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0 );
+
+                    Point2DType p1(
+                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
+                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1 );
+                    Point2DType c = p0 + ( p1 - p0 ) * 0.5;
+
+
+                    auto baseline = (*this)( c, node );
+                    auto eval0 = evalSingleState( node -> state, c );
+                    auto eval1 = evalSingleState( proposal, c );
+
+                    Vector2DType g0 = baseline.gradient + eval0.gradient;
+                    Vector2DType g1 = baseline.gradient + eval1.gradient;
+
+                    RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
+                    RealType val0 = std::sqrt( 1 + vector2DdotProduct( g0, g0 ) );
+                    RealType val1 = std::sqrt( 1 + vector2DdotProduct( g1, g1 ) );
+
+                    result += ( val1 - val0 ) * area;
+                }
+            }
+
+            return result;
+
+        }
+
+
+        inline RealType computeIntegral()
+        {
+            RealType res = 0.0;
+
+            for ( const auto &n : leafList ) {
+                AABB2DType &domain = n -> state.domain;
+                std::array< Point2DType, 4 > corners = {
+                    domain[ 0 ],
+                    { domain[ 1 ].x, domain[ 0 ].y },
+                    domain[ 1 ],
+                    { domain[ 0 ].x, domain[ 1 ].y }
+                };
+                if ( !curveQuery.isInside( corners[ 0 ] ) ||
+                     !curveQuery.isInside( corners[ 1 ] ) ||
+                     !curveQuery.isInside( corners[ 2 ] ) ||
+                     !curveQuery.isInside( corners[ 3 ] ) )
+                    continue;
+
+                res += integrate( domain );
+            }
+
+            return res;
+        }
+
+        auto getLeaves() const 
+        {
+            return leafList;
+        }
+
+        void printStates()
+        {
+            for ( auto &n : *this ) {
+                AABB2DType &domain = n -> state.domain;
+                std::array< Point2DType, 4 > corners = {
+                    domain[ 0 ],
+                    { domain[ 1 ].x, domain[ 0 ].y },
+                    domain[ 1 ],
+                    { domain[ 0 ].x, domain[ 1 ].y }
+                };
+
+                if ( !curveQuery.isInside( corners[ 0 ] ) ||
+                     !curveQuery.isInside( corners[ 1 ] ) ||
+                     !curveQuery.isInside( corners[ 2 ] ) ||
+                     !curveQuery.isInside( corners[ 3 ] ) )
+                    continue;
+                std::fprintf( stderr, "State: c = %f , mu = ( %f, %f ), sigma = %f\n", n -> state.coefficient, n -> state.mu.x, n -> state.mu.y, n -> state.sigma );
+            }
+        }
 
 };

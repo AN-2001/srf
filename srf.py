@@ -35,30 +35,25 @@ def convert_ppm_to_png( input_dir ):
     print( f"Deleted {len( frames )} PPM files." )
 
 
-srf = libSrf.LibSrfClass( 0.1, 0.01 )
+srf = libSrf.LibSrfClass( 0.1, 0.005 )
 
 polyline = []
 hole = []
 
-for i in range( 16 ):
-    ang = (i / 16.0) * math.pi * 2.0
-    polyline.append((
-        2.0 * math.cos(ang),
-        2.0 * math.sin(ang),
-        0.0
-    ))
-
-for i in range( 16 ):
-    ang = ( i / 16.0 ) * math.pi * 2.0
-    hole.append( ( 0.5 * math.cos( ang ), 0.5 * math.sin( ang ), 0.5 ) )
-
+for i in range( 32 ):
+    t = ( i / 32.0 )
+    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 srf.setBoundary( polyline )
+
+for i in range( 32 ):
+    t = ( i / 32.0 )
+    hole.append( ( math.cos( t * math.pi * 2 ), math.sin( t * math.pi * 2 ), 0.5 ) ) 
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( 4, 4 )
+srf.setPoissonDiskSampling( 0.01, 40 )
 
-srf.prepare( 6, 0.1 )
-integrals, accepted, rejected = srf.anneal( 10_000, 30_000, 0.1, 50 )
+srf.prepare( 8, 0.01 )
+integrals, accepted, rejected = srf.anneal( 10_000, 100_000, 1, 100 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -72,18 +67,18 @@ trans = (
 
 srf.render( "output/output_ang0.ppm", trans, -1.0, True )
 srf.render( "output/output_ang0_wire.ppm", trans, 1.0, True )
-convert_ppm_to_png( './output' )
 
+isoX = math.pi / 4.0;
+isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
 trans = ( 
         libSrf.MatTranslate( ( 400, 300, 0.0 ) ) @
-        libSrf.MatScale( 150 )
+        libSrf.MatScale( 150 ) 
        )
 
 srf.render( "output/output_ang1.ppm", trans, -1.0, True )
 srf.render( "output/output_ang1_wire.ppm", trans, 1.0, True )
-convert_ppm_to_png( './output' )
+convert_ppm_to_png( "output" )
 
 plot_integrals( integrals, "output/integrals.png" )
 print( "Rejected Metrics: " + str( rejected ) )
 print( "Accepted Metrics: " + str( accepted ) )
-

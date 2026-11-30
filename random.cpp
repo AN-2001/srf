@@ -1,9 +1,15 @@
 #include "random.h"
 #include <cassert>
+#include <cstdio>
 #include <random>
 
 // static std::random_device rd{};
-static std::mt19937 gen{ 15102002 };
+static std::mt19937 gen{ [](){
+    std::random_device rd{};
+    unsigned seed = rd();
+    std::fprintf( stderr, "THE SEED IS %u\n", seed );
+    return seed;
+}()};
 static std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
 static constexpr RealType pi = std::numbers::pi_v< RealType >;
 

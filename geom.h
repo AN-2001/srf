@@ -252,6 +252,17 @@ constexpr CircleType circleUnion(const CircleType &c1, const CircleType &c2)
     };
 }
 
+constexpr AABB2DType AABB2DUnion( const AABB2DType &AABB1, const AABB2DType &AABB2 )
+{
+    AABB2DType res;
+    res[ 0 ].x = std::min( AABB1[ 0 ].x, AABB2[ 0 ].x );
+    res[ 0 ].y = std::min( AABB1[ 0 ].y, AABB2[ 0 ].y );
+
+    res[ 1 ].x = std::max( AABB1[ 1 ].x, AABB2[ 1 ].x );
+    res[ 1 ].y = std::max( AABB1[ 1 ].y, AABB2[ 1 ].y );
+    return res;
+}
+
 constexpr bool AABB2DIntersection( const AABB2DType &box0,
                                    const AABB2DType &box1 )
 {
@@ -395,3 +406,19 @@ constexpr bool AABB2DLineSegmentIntersection( const AABB2DType &AABB,
 
     return tmin <= tmax;
 }
+
+constexpr RealType computeInfluenceRadius(
+    RealType coefficient,
+    RealType sigma,
+    RealType epsilon )
+{
+    RealType amplitude = std::abs( coefficient );
+
+    if (amplitude <= epsilon)
+        return sigma;
+
+    return sigma * std::sqrt(
+        2.0 * std::log(amplitude / epsilon)
+    );
+}
+ 
