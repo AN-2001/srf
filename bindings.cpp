@@ -142,6 +142,7 @@ class LibSrfClass
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
             std::cerr << LOG_TAG "Annealed surface.\n";
+            srf.printStates();
             return { ret.integrals, ret.accepeted, ret.rejected };
         }
 

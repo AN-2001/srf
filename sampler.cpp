@@ -140,7 +140,7 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
     PointCloudType ret;
     std::unordered_set< Point2DType, PointHash, PointEqual > unique( 0, PointHash{ EPS }, PointEqual{ EPS } );
 
-    for ( const auto &node : surface )
+    for ( const auto &node : surface.getLeaves() )
     {
         auto &domain = node -> state.domain;
         std::size_t i, j;
