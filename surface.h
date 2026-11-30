@@ -55,7 +55,7 @@ struct StateComponentStruct {
 struct QuadTreeNodeStruct {
     StateComponentStruct state;
     QuadTreeNodeStruct *parent, *ne, *nw, *sw, *se;
-    QuadTreeListIter listIter, leafListIter;
+    QuadTreeListIter leafListIter;
     std::list< QuadTreeNodeStruct * > influencerNodes; /* Nodes that affect this node.                    */
     std::vector< InfluenceeData > influenceeNodes; /* Stores nodes that are affected by this node, and a list iterator to make deletion faster. */
 };
@@ -69,20 +69,17 @@ struct SurfaceClass {
     private:
         Curve2DQueriesClass curveQuery;
         QuadTreeNodeStruct *treeRoot;
-        std::list< QuadTreeNodeStruct * > nodeList;
+        std::vector< QuadTreeNodeStruct * > nodeVector;
         std::list< QuadTreeNodeStruct * > leafList;
         RealType blendingRadius;
 
         void buildDownToDepth( int depth );
 
-        static constexpr int QUADRATURE_WIDTH = 2;
-        static constexpr int QUADRATURE_HEIGHT = 2;
-
     public:
         SurfaceClass() :
             curveQuery{},
             treeRoot( nullptr ),
-            nodeList(),
+            nodeVector(),
             leafList(),
             blendingRadius( 0.0 )
             {}
@@ -90,7 +87,7 @@ struct SurfaceClass {
         SurfaceClass( const Curve2DQueriesClass &curveQuery, int maxDepth, RealType blendingRadius ) :
             curveQuery( curveQuery ), 
             treeRoot( nullptr ),
-            nodeList(),
+            nodeVector(),
             leafList(),
             blendingRadius( blendingRadius ) 
     {
@@ -103,7 +100,7 @@ struct SurfaceClass {
         SurfaceClass( SurfaceClass &&other ) :
             curveQuery( std::move( other.curveQuery ) ),
             treeRoot( std::exchange( other.treeRoot, nullptr ) ),
-            nodeList( std::move( other.nodeList ) ),
+            nodeVector( std::move( other.nodeVector ) ),
             leafList( std::move( other.leafList ) ),
             blendingRadius( other.blendingRadius )
     {}
@@ -114,7 +111,7 @@ struct SurfaceClass {
                 return *this;
             curveQuery = std::move( other.curveQuery );
             treeRoot = std::exchange( other.treeRoot, nullptr );
-            nodeList = std::move( other.nodeList );
+            nodeVector = std::move( other.nodeVector );
             leafList = std::move( other.leafList );
             blendingRadius = other.blendingRadius;
             return *this;
@@ -123,7 +120,7 @@ struct SurfaceClass {
         ~SurfaceClass()
         {
             /* The list owns the memory! */
-            for ( auto *iter : nodeList )
+            for ( auto *iter : nodeVector )
                 delete iter;
         }
 
@@ -131,8 +128,8 @@ struct SurfaceClass {
 
         inline QuadTreeNodeStruct *getRandomNode()
         {
-            std::size_t r = uniformIntegerSample( nodeList.size() );
-            return *std::next( nodeList.begin(), r );
+            std::size_t r = uniformIntegerSample( nodeVector.size() );
+            return nodeVector[ r ];
         }
 
         void recomputeInfluence( QuadTreeNodeStruct *node );
@@ -146,20 +143,6 @@ struct SurfaceClass {
         {
             for ( const auto &iter : leafList ) {
                 auto &domain = iter -> state.domain;
-
-                std::array< Point2DType, 4 > corners = {
-                    domain[ 0 ],
-                    { domain[ 1 ].x, domain[ 0 ].y },
-                    domain[ 1 ],
-                    { domain[ 0 ].x, domain[ 1 ].y }
-                };
-
-                if ( !curveQuery.isInside( corners[ 0 ] ) &&
-                     !curveQuery.isInside( corners[ 1 ] ) &&
-                     !curveQuery.isInside( corners[ 2 ] ) &&
-                     !curveQuery.isInside( corners[ 3 ] ) )
-                    continue;
-
                 Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
                 RenderQuadStruct q{ 
                     .vertices = { quad.topLeft + quad.v1 + quad.v2,
@@ -175,7 +158,7 @@ struct SurfaceClass {
 
         class ConstIterator {
             private:
-                std::list<QuadTreeNodeStruct*>::const_iterator iter;
+                std::vector<QuadTreeNodeStruct*>::const_iterator iter;
 
             public:
                 using iterator_category = std::forward_iterator_tag;
@@ -184,7 +167,7 @@ struct SurfaceClass {
                 using pointer = QuadTreeNodeStruct* const*;
                 using reference = QuadTreeNodeStruct* const&;
 
-                ConstIterator(std::list<QuadTreeNodeStruct*>::const_iterator iter)
+                ConstIterator(std::vector<QuadTreeNodeStruct*>::const_iterator iter)
                     : iter(iter) {}
 
                 reference operator*() const { return *iter; }
@@ -214,13 +197,13 @@ struct SurfaceClass {
                 }
         };
 
-        ConstIterator begin() const { return ConstIterator(nodeList.begin()); }
-        ConstIterator end() const { return ConstIterator(nodeList.end()); }
+        ConstIterator begin() const { return ConstIterator(nodeVector.begin()); }
+        ConstIterator end() const { return ConstIterator(nodeVector.end()); }
 
 
         class Iterator {
             private:
-                std::list<QuadTreeNodeStruct*>::iterator iter;
+                std::vector<QuadTreeNodeStruct*>::iterator iter;
 
             public:
                 using iterator_category = std::forward_iterator_tag;
@@ -229,7 +212,7 @@ struct SurfaceClass {
                 using pointer = QuadTreeNodeStruct**;
                 using reference = QuadTreeNodeStruct*&;
 
-                Iterator(std::list<QuadTreeNodeStruct*>::iterator iter)
+                Iterator(std::vector<QuadTreeNodeStruct*>::iterator iter)
                     : iter(iter) {}
 
                 reference operator*() const { return *iter; }
@@ -259,111 +242,8 @@ struct SurfaceClass {
                 }
         };
 
-        Iterator begin() { return Iterator(nodeList.begin()); }
-        Iterator end()   { return Iterator(nodeList.end()); }
-
-    private:
-        inline RealType integrate( const AABB2DType& domain )
-        {
-            RealType result = 0.0;
-
-            for (int i = 0; i < QUADRATURE_WIDTH; ++i) {
-                for (int j = 0; j < QUADRATURE_HEIGHT; ++j) {
-                    RealType u0 = RealType( i ) / QUADRATURE_WIDTH;
-                    RealType v0 = RealType( j ) / QUADRATURE_HEIGHT;
-
-                    RealType u1 = RealType( i + 1 ) / QUADRATURE_WIDTH;
-                    RealType v1 = RealType( j + 1 ) / QUADRATURE_HEIGHT;
-
-                    Point2DType p0(
-                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
-                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0 );
-
-                    Point2DType p1(
-                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
-                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1 );
-                    Point2DType c = p0 + ( p1 - p0 ) * 0.5;
-
-
-                    auto eval = (*this)( c );
-                    RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
-                    RealType v = std::sqrt( 1 + vector2DdotProduct( eval.gradient, eval.gradient ) );
-                    result += v * area;
-                }
-            }
-
-            return result;
-
-        }
-
-    public:
-
-        inline RealType integrateDiff( const AABB2DType& domain, QuadTreeNodeStruct *node, StateComponentStruct &proposal )
-        {
-
-            RealType result = 0.0;
-
-            for (int i = 0; i < QUADRATURE_WIDTH; ++i) {
-                for (int j = 0; j < QUADRATURE_HEIGHT; ++j) {
-                    RealType u0 = RealType( i ) / QUADRATURE_WIDTH;
-                    RealType v0 = RealType( j ) / QUADRATURE_HEIGHT;
-
-                    RealType u1 = RealType( i + 1 ) / QUADRATURE_WIDTH;
-                    RealType v1 = RealType( j + 1 ) / QUADRATURE_HEIGHT;
-
-                    Point2DType p0(
-                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u0,
-                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v0 );
-
-                    Point2DType p1(
-                            domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * u1,
-                            domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * v1 );
-                    Point2DType c = p0 + ( p1 - p0 ) * 0.5;
-
-
-                    auto baseline = (*this)( c, node );
-                    auto eval0 = evalSingleState( node -> state, c );
-                    auto eval1 = evalSingleState( proposal, c );
-
-                    Vector2DType g0 = baseline.gradient + eval0.gradient;
-                    Vector2DType g1 = baseline.gradient + eval1.gradient;
-
-                    RealType area = ( p1.x - p0.x ) * ( p1.y - p0.y );
-                    RealType val0 = std::sqrt( 1 + vector2DdotProduct( g0, g0 ) );
-                    RealType val1 = std::sqrt( 1 + vector2DdotProduct( g1, g1 ) );
-
-                    result += ( val1 - val0 ) * area;
-                }
-            }
-
-            return result;
-
-        }
-
-
-        inline RealType computeIntegral()
-        {
-            RealType res = 0.0;
-
-            for ( const auto &n : leafList ) {
-                AABB2DType &domain = n -> state.domain;
-                std::array< Point2DType, 4 > corners = {
-                    domain[ 0 ],
-                    { domain[ 1 ].x, domain[ 0 ].y },
-                    domain[ 1 ],
-                    { domain[ 0 ].x, domain[ 1 ].y }
-                };
-                if ( !curveQuery.isInside( corners[ 0 ] ) ||
-                     !curveQuery.isInside( corners[ 1 ] ) ||
-                     !curveQuery.isInside( corners[ 2 ] ) ||
-                     !curveQuery.isInside( corners[ 3 ] ) )
-                    continue;
-
-                res += integrate( domain );
-            }
-
-            return res;
-        }
+        Iterator begin() { return Iterator(nodeVector.begin()); }
+        Iterator end()   { return Iterator(nodeVector.end()); }
 
         auto getLeaves() const 
         {
@@ -372,20 +252,7 @@ struct SurfaceClass {
 
         void printStates()
         {
-            for ( auto &n : *this ) {
-                AABB2DType &domain = n -> state.domain;
-                std::array< Point2DType, 4 > corners = {
-                    domain[ 0 ],
-                    { domain[ 1 ].x, domain[ 0 ].y },
-                    domain[ 1 ],
-                    { domain[ 0 ].x, domain[ 1 ].y }
-                };
-
-                if ( !curveQuery.isInside( corners[ 0 ] ) ||
-                     !curveQuery.isInside( corners[ 1 ] ) ||
-                     !curveQuery.isInside( corners[ 2 ] ) ||
-                     !curveQuery.isInside( corners[ 3 ] ) )
-                    continue;
+            for ( auto &n : nodeVector ) {
                 std::fprintf( stderr, "State: c = %f , mu = ( %f, %f ), sigma = %f\n", n -> state.coefficient, n -> state.mu.x, n -> state.mu.y, n -> state.sigma );
             }
         }

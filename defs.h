@@ -10,5 +10,5 @@
 #pragma once
 
 using RealType = double;
-static constexpr RealType EPS = 1e-7;
-static constexpr RealType INFLUENCE_RADIUS = 4.0;
+static constexpr RealType EPS = 1e-9;
+static constexpr RealType INFLUENCE_RADIUS = 3.0;

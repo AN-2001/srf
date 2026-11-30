@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -65,6 +66,10 @@ struct CircleType {
 struct Quad3DType {
     Point3DType topLeft;
     Vector3DType v1, v2;
+};
+
+struct Triangle2DType {
+    Point2DType p1, p2, p3;
 };
 
 MatType MatZero();
@@ -223,33 +228,17 @@ constexpr AABB2DType computeAABB( const CircleType &circ )
              circ.center + Vector2DType{  circ.r, circ.r } };
 }
 
-constexpr CircleType circleUnion(const CircleType &c1, const CircleType &c2)
+constexpr AABB2DType computeAABB( const Triangle2DType &triangle )
 {
-    const auto dx = c2.center.x - c1.center.x;
-    const auto dy = c2.center.y - c1.center.y;
+    AABB2DType ret;
 
-    const auto d = sqrt( dx * dx + dy * dy );
+    ret[ 0 ].x = std::min( { triangle.p1.x, triangle.p2.x, triangle.p3.x } );
+    ret[ 0 ].y = std::min( { triangle.p1.y, triangle.p2.y, triangle.p3.y } );
 
-    // c1 contains c2
-    if (d + c2.r <= c1.r)
-        return c1;
+    ret[ 1 ].x = std::max( { triangle.p1.x, triangle.p2.x, triangle.p3.x } );
+    ret[ 1 ].y = std::max( { triangle.p1.y, triangle.p2.y, triangle.p3.y } );
 
-    // c2 contains c1
-    if (d + c1.r <= c2.r)
-        return c2;
-
-    // Minimum enclosing circle
-    const auto r = (d + c1.r + c2.r) / 2;
-
-    const auto t = (r - c1.r) / d;
-
-    return {
-        {
-            c1.center.x + t * dx,
-            c1.center.y + t * dy
-        },
-        r
-    };
+    return ret;
 }
 
 constexpr AABB2DType AABB2DUnion( const AABB2DType &AABB1, const AABB2DType &AABB2 )
@@ -407,18 +396,11 @@ constexpr bool AABB2DLineSegmentIntersection( const AABB2DType &AABB,
     return tmin <= tmax;
 }
 
-constexpr RealType computeInfluenceRadius(
-    RealType coefficient,
-    RealType sigma,
-    RealType epsilon )
+constexpr RealType Triangle2DArea( const Triangle2DType &tri ) 
 {
-    RealType amplitude = std::abs( coefficient );
+    const RealType cross =
+        ( tri.p2.x - tri.p1.x ) * ( tri.p3.y - tri.p1.y ) -
+        ( tri.p2.y - tri.p1.y ) * ( tri.p3.x - tri.p1.x );
 
-    if (amplitude <= epsilon)
-        return sigma;
-
-    return sigma * std::sqrt(
-        2.0 * std::log(amplitude / epsilon)
-    );
+    return 0.5 * std::abs( cross );
 }
- 

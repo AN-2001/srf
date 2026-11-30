@@ -143,10 +143,21 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
     for ( const auto &node : surface.getLeaves() )
     {
         auto &domain = node -> state.domain;
-        std::size_t i, j;
-        RealType area = ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y );
-        RealType scaling = std::sqrt( area ) * 0.05;
 
+        std::array< Point2DType, 4 > corners = {
+            domain[ 0 ],
+            { domain[ 1 ].x, domain[ 0 ].y },
+            domain[ 1 ],
+            { domain[ 0 ].x, domain[ 1 ].y }
+        };
+        if ( !query.isInside( corners[ 0 ] ) &&
+             !query.isInside( corners[ 1 ] ) &&
+             !query.isInside( corners[ 2 ] ) &&
+             !query.isInside( corners[ 3 ] ) )
+            continue;
+
+
+        std::size_t i, j;
         for ( i = 0; i < rowPerNode; ++i ) {
             for ( j = 0; j < colPerNode; ++j ) {
                 RealType v = ( RealType( j ) / (colPerNode - 1 ) );
@@ -157,12 +168,6 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
                 if ( unique.find( p ) != unique.end() )
                     continue;
                 unique.insert( p );
-                
-                p = p + uniformUnitCircleSampler() * scaling;
-
-                p.x = std::clamp( p.x, domain[ 0 ].x, domain[ 1 ].x );
-                p.y = std::clamp( p.y, domain[ 0 ].y, domain[ 1 ].y );
-                
                 if ( query.isInside( p ) )
                     ret.push_back( p );
             }

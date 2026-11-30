@@ -9,9 +9,9 @@
 #include <cstdio>
 
 enum MovesEnum {
-    MOVE_MU,
-    MOVE_COEFFICIENT,
-    MOVE_SIGMA
+    MOVE_MU = 0,
+    MOVE_COEFFICIENT = 1,
+    MOVE_SIGMA = 2
 };
 
 static inline Point2DType applyBoundaryConditions( const AABB2DType &domain,
@@ -19,11 +19,6 @@ static inline Point2DType applyBoundaryConditions( const AABB2DType &domain,
 inline void scramble( const Curve2DQueriesClass &curveQuery,
                              SurfaceClass &surface );
 
-static inline RealType computeDelta( const Curve2DQueriesClass &curveQuery,
-                             SurfaceClass &surface,
-                             QuadTreeNodeStruct *node,
-                             StateComponentStruct &proposal,
-                             const AABB2DType &AABB );
 static inline RealType wrap(
     RealType value,
     RealType lower,
@@ -31,6 +26,7 @@ static inline RealType wrap(
 
 annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                     SurfaceClass &surface,
+                    const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
                     RealType betaStart,
@@ -45,7 +41,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
 
     ret.integrals.reserve( n );
 
-    ret.integrals.push_back( surface.computeIntegral() );
+    ret.integrals.push_back( integrator.integrateEntireDomain() );
 
     RealType beta = betaStart;
     bool recomputeInfluence;
@@ -57,61 +53,40 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
         }
         QuadTreeNodeStruct *node;
         AABB2DType domain;
-        std::array< Point2DType, 4 > corners;
 
-        do {
-            node = surface.getRandomNode();
-            domain = node -> state.domain;
-            corners = {
-                domain[ 0 ],
-                { domain[ 1 ].x, domain[ 0 ].y },
-                domain[ 1 ],
-                { domain[ 0 ].x, domain[ 1 ].y }
-            };
-        }  while ( !curveQuery.isInside( corners[ 0 ] ) ||
-             !curveQuery.isInside( corners[ 1 ] ) ||
-             !curveQuery.isInside( corners[ 2 ] ) ||
-             !curveQuery.isInside( corners[ 3 ] ) );
-
-        RealType a = RealType( i ) / n;
+        node = surface.getRandomNode();
+        domain = node -> state.domain;
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
-        assert( scaler > 0 && std::isfinite( scaler ) );
-
 
         StateComponentStruct proposal = node -> state;
 
         CircleType prevInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
 
-        int move = uniformIntegerSample( 3 );
+        int move = 1;
         recomputeInfluence = false;
         switch ( move )
         {
             case MOVE_MU: {
                 Vector2DType rVec = uniformUnitCircleSampler();
-                Point2DType newLocation = proposal.mu + rVec * scaler;
+                Point2DType newLocation = proposal.mu + rVec * scaler * 0.1;
                 proposal.mu = applyBoundaryConditions( domain, newLocation );
                 recomputeInfluence = true;
                 break;
             }
             case MOVE_COEFFICIENT:
-                proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * std::exp( -a * 0.005 );
-                proposal.coefficient = wrap( proposal.coefficient, 0, scaler * 5.0 );
+                proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 break;
             case MOVE_SIGMA:
-                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * std::exp( -a * 0.005 );
-                proposal.sigma = wrap( proposal.sigma, scaler, scaler * 4.0 );
+                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * 0.1;
+                proposal.sigma = wrap( proposal.sigma, scaler, scaler * 2.0 );
                 recomputeInfluence = true;
                 break;
         }
 
         CircleType newInfluence( proposal.mu, proposal.sigma * INFLUENCE_RADIUS );
         AABB2DType integrationRegon = AABB2DUnion( computeAABB( prevInfluence ), computeAABB( newInfluence ) );
-        RealType delta = computeDelta( curveQuery,
-                                       surface,
-                                       node,
-                                       proposal,
-                                       integrationRegon );
+        RealType delta = integrator.integrateDeltaGivenDomain( integrationRegon, node, proposal );
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);
@@ -141,58 +116,17 @@ void scramble( const Curve2DQueriesClass &curveQuery,
     {
         AABB2DType &domain = n -> state.domain;
 
-        std::array< Point2DType, 4 > corners = {
-            domain[ 0 ],
-            { domain[ 1 ].x, domain[ 0 ].y },
-            domain[ 1 ],
-            { domain[ 0 ].x, domain[ 1 ].y }
-        };
-        if ( !curveQuery.isInside( corners[ 0 ] ) ||
-             !curveQuery.isInside( corners[ 1 ] ) ||
-             !curveQuery.isInside( corners[ 2 ] ) ||
-             !curveQuery.isInside( corners[ 3 ] ) )
-            continue;
-
         Vector2DType rv = uniformUnitSquareSampler();
         Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
                          domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
         n -> state.coefficient = uniformUnitIntervalSampler() * scaler;
-        n -> state.sigma = uniformUnitIntervalSampler() * scaler + scaler;
+        n -> state.sigma = scaler + uniformUnitIntervalSampler() * scaler * 2.0;
         n -> state.mu = loc;
                         
     }
     surface.recomputeInfluenceNetwork();
-}
-
-static inline RealType computeDelta( const Curve2DQueriesClass &curveQuery,
-                             SurfaceClass &surface,
-                             QuadTreeNodeStruct *node,
-                             StateComponentStruct &proposal,
-                             const AABB2DType &AABB )
-{
-    const auto &leaves = surface.leafQuery( AABB );
-    RealType res = 0.0;
-
-    for ( const auto &n : leaves ) {
-        AABB2DType &domain = n -> state.domain;
-        std::array< Point2DType, 4 > corners = {
-            domain[ 0 ],
-            { domain[ 1 ].x, domain[ 0 ].y },
-            domain[ 1 ],
-            { domain[ 0 ].x, domain[ 1 ].y }
-        };
-        if ( !curveQuery.isInside( corners[ 0 ] ) ||
-             !curveQuery.isInside( corners[ 1 ] ) ||
-             !curveQuery.isInside( corners[ 2 ] ) ||
-             !curveQuery.isInside( corners[ 3 ] ) )
-            continue;
-
-        res += surface.integrateDiff( domain, node, proposal );
-    }
-
-    return res;
 }
 
 Point2DType applyBoundaryConditions( const AABB2DType &domain,

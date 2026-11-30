@@ -12,6 +12,7 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
+#include "integrator.h"
 #include "mesh.h"
 #include "ppm.h"
 #include "sampler.h"
@@ -138,7 +139,9 @@ class LibSrfClass
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
             anneal( std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
-            auto ret = annealSurface( query, srf, burnIn, cooling, betaStart, betaEnd );
+            IntegratorClass integrator( mesh, srf );
+
+            auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
                 mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
             std::cerr << LOG_TAG "Annealed surface.\n";

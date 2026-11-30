@@ -15,6 +15,7 @@
 #include "curve.h"
 #include "defs.h"
 #include "surface.h"
+#include "integrator.h"
 
 struct annealingMetrics {
     std::vector< RealType > integrals = {};
@@ -24,6 +25,7 @@ struct annealingMetrics {
 
 annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                     SurfaceClass &surface,
+                    const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
                     RealType betaStart,

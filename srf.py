@@ -43,17 +43,19 @@ hole = []
 for i in range( 32 ):
     t = ( i / 32.0 )
     polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
-srf.setBoundary( polyline )
 
 for i in range( 32 ):
     t = ( i / 32.0 )
-    hole.append( ( math.cos( t * math.pi * 2 ), math.sin( t * math.pi * 2 ), 0.5 ) ) 
+    hole.append( ( 1.0 * math.cos( t * math.pi * 2 ), 1.0 * math.sin( t * math.pi * 2 ), 0.2 ) ) 
+
+srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setPoissonDiskSampling( 0.01, 40 )
+srf.setPoissonDiskSampling( 0.4, 30 )
 
-srf.prepare( 8, 0.01 )
-integrals, accepted, rejected = srf.anneal( 10_000, 100_000, 1, 100 )
+srf.prepare( 4, 0.001 )
+integrals, accepted, rejected = srf.anneal( 10_000, 50_000, 1, 100 )
+print( integrals[ -1 ] )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

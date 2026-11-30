@@ -16,10 +16,10 @@ static constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root,
                                                   const Point2DType &point,
                                                   const QuadTreeNodeStruct *excluded = nullptr );
 static constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
-                                                        std::list< QuadTreeNodeStruct *> &list,
+                                                        std::vector< QuadTreeNodeStruct *> &vector,
                                                         const AABB2DType &domain );
 static constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *parent,
-                                                           std::list< QuadTreeNodeStruct *> &list,
+                                                           std::vector< QuadTreeNodeStruct *> &vector,
                                                            std::list< QuadTreeNodeStruct *> &leafList,
                                                            const Curve2DQueriesClass &curveQuery,
                                                            const AABB2DType &AABB,
@@ -30,9 +30,9 @@ static QuadTreeNodeStruct *findNorthernNeighbor( QuadTreeNodeStruct *node );
 static QuadTreeNodeStruct *findSouthernNeighbor( QuadTreeNodeStruct *node );
 static QuadTreeNodeStruct *findEasternNeighbor( QuadTreeNodeStruct *node );
 static QuadTreeNodeStruct *findWesternNeighbor( QuadTreeNodeStruct *node );
-static void balanceTree( std::list< QuadTreeNodeStruct *> &nodeList,
+static void balanceTree( std::vector< QuadTreeNodeStruct *> &nodeVector,
                          std::list< QuadTreeNodeStruct *> &leaves );
-static void splitNode( std::list< QuadTreeNodeStruct *> &nodeList,
+static void splitNode( std::vector< QuadTreeNodeStruct *> &nodeVector,
                        std::list< QuadTreeNodeStruct *> &leafList,
                        QuadTreeNodeStruct *node );
 static void addNeighborsThatNeedToBeSplit( std::list< QuadTreeNodeStruct *> &workQueue,
@@ -53,9 +53,9 @@ static std::vector< QuadTreeNodeStruct *> AABBRangeQueryAtDepth( QuadTreeNodeStr
 
 void SurfaceClass::buildDownToDepth( int depth )
 {
-    treeRoot = buildQuadTreeToDepth( nullptr, nodeList, leafList, curveQuery,
+    treeRoot = buildQuadTreeToDepth( nullptr, nodeVector, leafList, curveQuery,
                                      curveQuery.AABB, depth );
-    balanceTree( nodeList, leafList );
+    balanceTree( nodeVector, leafList );
     buildInfluenceNetwork( treeRoot );
 }
 
@@ -178,8 +178,6 @@ constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root,
                                            const QuadTreeNodeStruct *excluded )
 {
     QuadTreeEvalStruct val{ 0.0, { 0.0, 0.0 } };
-    if ( !isInside( root, point ) )
-        return val;
     do {
         for ( const auto & influencer : root -> influencerNodes ) {
             if ( influencer == excluded ||
@@ -203,7 +201,7 @@ constexpr QuadTreeEvalStruct evalQuadTree( QuadTreeNodeStruct *root,
 }
 
 constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
-                                                 std::list< QuadTreeNodeStruct *> &list,
+                                                 std::vector< QuadTreeNodeStruct *> &vector,
                                                  const AABB2DType &domain )
 {
     QuadTreeNodeStruct *ret = nullptr;
@@ -213,8 +211,7 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     ret -> parent = parent;
     ret -> ne = ret -> nw = ret -> se = ret -> sw = nullptr;
 
-    list.push_front( ret );
-    ret -> listIter = list.begin();
+    vector.push_back( ret );
 
     ret -> state.mu = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5f;
     ret -> state.sigma = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
@@ -225,7 +222,7 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     return ret;
 }
 
-void splitNode( std::list< QuadTreeNodeStruct *> &nodeList,
+void splitNode( std::vector< QuadTreeNodeStruct *> &nodeVector,
                 std::list< QuadTreeNodeStruct *> &leafList,
                 QuadTreeNodeStruct *node )
 {
@@ -241,15 +238,15 @@ void splitNode( std::list< QuadTreeNodeStruct *> &nodeList,
     AABB2DType sw{ { { AABB[ 0 ].x, mid.y }, { mid.x, AABB[ 1 ].y } } };
     AABB2DType se{ mid, AABB[ 1 ] };
 
-    node -> nw = buildQuadTreeNode( node, nodeList, nw );
-    node -> ne = buildQuadTreeNode( node, nodeList, ne );
-    node -> sw = buildQuadTreeNode( node, nodeList, sw );
-    node -> se = buildQuadTreeNode( node, nodeList, se );
+    node -> nw = buildQuadTreeNode( node, nodeVector, nw );
+    node -> ne = buildQuadTreeNode( node, nodeVector, ne );
+    node -> sw = buildQuadTreeNode( node, nodeVector, sw );
+    node -> se = buildQuadTreeNode( node, nodeVector, se );
     leafList.erase( node -> leafListIter );
 }
 
 constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *parent,
-                                                    std::list< QuadTreeNodeStruct *> &list,
+                                                    std::vector< QuadTreeNodeStruct *> &vector,
                                                     std::list< QuadTreeNodeStruct *> &leafList,
                                                     const Curve2DQueriesClass &curveQuery,
                                                     const AABB2DType &AABB,
@@ -258,7 +255,7 @@ constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *parent,
     if ( depth == -1 )
         return nullptr;
 
-    QuadTreeNodeStruct *root = buildQuadTreeNode( parent, list, AABB );
+    QuadTreeNodeStruct *root = buildQuadTreeNode( parent, vector, AABB );
     Point2DType mid = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5;
 
     AABB2DType nw{ AABB[ 0 ], mid };
@@ -272,10 +269,10 @@ constexpr QuadTreeNodeStruct *buildQuadTreeToDepth( QuadTreeNodeStruct *parent,
         return root;
     }
 
-    root -> nw = buildQuadTreeToDepth( root, list, leafList, curveQuery, nw, depth - 1 );
-    root -> ne = buildQuadTreeToDepth( root, list, leafList, curveQuery, ne, depth - 1 );
-    root -> sw = buildQuadTreeToDepth( root, list, leafList, curveQuery, sw, depth - 1 );
-    root -> se = buildQuadTreeToDepth( root, list, leafList, curveQuery, se, depth - 1 );
+    root -> nw = buildQuadTreeToDepth( root, vector, leafList, curveQuery, nw, depth - 1 );
+    root -> ne = buildQuadTreeToDepth( root, vector, leafList, curveQuery, ne, depth - 1 );
+    root -> sw = buildQuadTreeToDepth( root, vector, leafList, curveQuery, sw, depth - 1 );
+    root -> se = buildQuadTreeToDepth( root, vector, leafList, curveQuery, se, depth - 1 );
     return root;
 }
 
@@ -414,7 +411,7 @@ bool needsToBeSplit( QuadTreeNodeStruct *node )
     return false;
 }
 
-void balanceTree( std::list< QuadTreeNodeStruct *> &nodeList,
+void balanceTree( std::vector< QuadTreeNodeStruct *> &nodeVector,
                   std::list< QuadTreeNodeStruct *> &leaves )
 {
     std::list< QuadTreeNodeStruct *> workQueue( leaves );
@@ -425,7 +422,7 @@ void balanceTree( std::list< QuadTreeNodeStruct *> &nodeList,
 
         if ( needsToBeSplit( node ) ) {
 
-            splitNode( nodeList, leaves, node );
+            splitNode( nodeVector, leaves, node );
 
             leaves.push_front( node -> nw );
             node -> nw -> leafListIter = leaves.begin();
