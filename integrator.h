@@ -18,16 +18,27 @@
 #include "mesh.h"
 #include "surface.h"
 
+using EnergyFunctionType = RealType (*)(
+    RealType x,
+    RealType y,
+    RealType value,
+    RealType gx,
+    RealType gy
+);
+
 class IntegratorClass
 {
     private:
         TriangleBVH bvh;
         const SurfaceClass &surface;
+        EnergyFunctionType energy;
     public:
         IntegratorClass( const MeshStruct &mesh,
-                         const SurfaceClass &surface )
+                         const SurfaceClass &surface,
+                         EnergyFunctionType energy )
             : bvh( mesh ),
-              surface( surface )
+              surface( surface ),
+              energy( energy )
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;

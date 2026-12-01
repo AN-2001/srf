@@ -63,13 +63,13 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
 
         CircleType prevInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
 
-        int move = 1;
+        int move = uniformIntegerSample( 2 );
         recomputeInfluence = false;
         switch ( move )
         {
             case MOVE_MU: {
                 Vector2DType rVec = uniformUnitCircleSampler();
-                Point2DType newLocation = proposal.mu + rVec * scaler * 0.1;
+                Point2DType newLocation = proposal.mu + rVec;
                 proposal.mu = applyBoundaryConditions( domain, newLocation );
                 recomputeInfluence = true;
                 break;
@@ -78,7 +78,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                 proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 break;
             case MOVE_SIGMA:
-                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler * 0.1;
+                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler;
                 proposal.sigma = wrap( proposal.sigma, scaler, scaler * 2.0 );
                 recomputeInfluence = true;
                 break;
@@ -115,14 +115,12 @@ void scramble( const Curve2DQueriesClass &curveQuery,
     for ( auto &n : surface )
     {
         AABB2DType &domain = n -> state.domain;
-        // Vector2DType rv = uniformUnitSquareSampler();
-        // Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
-        //                  domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
+        Vector2DType rv = uniformUnitSquareSampler();
+        Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
+                domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
 
-        RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
-        n -> state.coefficient = uniformUnitIntervalSampler() * scaler;
-        // n -> state.sigma = scaler + uniformUnitIntervalSampler() * scaler * 2.0;
-        // n -> state.mu = loc;
+        n -> state.coefficient = uniformUnitIntervalSampler();
+        n -> state.mu = loc;
                         
     }
     surface.recomputeInfluenceNetwork();

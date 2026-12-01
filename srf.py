@@ -4,6 +4,16 @@ import os
 import glob
 import imageio.v2 as imageio
 import matplotlib.pyplot as plt
+import numba
+from numba import types
+
+signature = types.float64(
+    types.float64,  # x
+    types.float64,  # y
+    types.float64,  # value
+    types.float64,  # gx
+    types.float64   # gy
+)
 
 def plot_integrals( integrals, output_file="integrals.png" ):
     fig, ax = plt.subplots( figsize=(12, 5) )
@@ -34,6 +44,9 @@ def convert_ppm_to_png( input_dir ):
     print( f"Converted {len( frames )} PPM files to PNG." )
     print( f"Deleted {len( frames )} PPM files." )
 
+@numba.cfunc( signature )
+def energy( x, y, value, gx, gy ):
+    return x*x + y*y + value*value + gx*gx + gy*gy
 
 srf = libSrf.LibSrfClass( 0.05, 0.005 )
 
@@ -42,14 +55,15 @@ hole = []
 
 for i in range( 32 ):
     t = ( i / 32.0 )
-    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ),  0.5 if i % 2 == 0 else 0.0 ) ) 
+    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
 srf.setBoundary( polyline )
 
-srf.setPoissonDiskSampling( 0.1, 30 )
+srf.setAdaptiveSampling( 5, 5 )
 
-srf.prepare( 2, 0.4 )
-integrals, accepted, rejected = srf.anneal( 10_000, 50_000, 1, 100 )
+srf.prepare( 2, 0.1 )
+
+integrals, accepted, rejected = srf.anneal( energy.address, 10_000, 50_000, 1, 50 )
 print( integrals[ -1 ] )
 
 isoX = math.pi / 4.0;
