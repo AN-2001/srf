@@ -11,6 +11,7 @@ The project also implements a basic 3D renderer that outputs to PPM files, it al
 the mesh and any underlying geometric objects.
 
 # Goals
+* Add Hessian computation to allow more interesting energies.
 * Allow the optimizer to modify the boundary conditions by representing boundaries as a weighted sum of Gaussians, this will stop 
   the program from constraining the optimizer by enforcing an arbitrary constraint on the derivatives.
 * Simplify surface representation to optimize things.
