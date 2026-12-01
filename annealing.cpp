@@ -78,8 +78,8 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                 proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 break;
             case MOVE_SIGMA:
-                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0 * scaler;
-                proposal.sigma = wrap( proposal.sigma, scaler, scaler * 2.0 );
+                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
+                proposal.sigma = wrap( proposal.sigma, scaler * 0.1, scaler * 10.0 );
                 recomputeInfluence = true;
                 break;
         }
@@ -102,7 +102,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
         }
 
         if ( i % 1000 == 0 ) {
-            std::fprintf( stderr, "Done with iteration %lu out of %lu, accumulated integral %f\n", i, n, ret.integrals.back() );
+            std::fprintf( stderr, "Done with iteration %lu out of %lu, accumulated integral %f, real integral %f\n", i, n, ret.integrals.back(), integrator.integrateEntireDomain() );
         }
     }
 

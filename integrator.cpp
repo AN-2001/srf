@@ -40,9 +40,9 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
             tri,
             [&](RealType x, RealType y) -> RealType
             {
-                Point2DType p(x, y);
+                Point2DType p( x, y );
 
-                const auto baseline = surface(p, node);
+                const auto baseline = surface( p, node );
                 const auto oldState = surface.evalSingleState( node -> state, p );
                 const auto newState = surface.evalSingleState( proposal, p );
 
@@ -53,7 +53,7 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
                 Vector2DType newGradient = baseline.gradient + newState.gradient;
 
                 return energy( x, y, newVal, newGradient.x, newGradient.y ) - 
-                       energy( x, y, oldVal, oldGradient.x, newGradient.y );
+                       energy( x, y, oldVal, oldGradient.x, oldGradient.y );
             } );
     }
     return res;

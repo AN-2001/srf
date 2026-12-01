@@ -156,10 +156,8 @@ class LibSrfClass
             AABB3DType AABB = computeAABB( mesh );
 
             Point3DType centre = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5; 
-            Vector3DType extent = AABB[ 1 ] - AABB[ 0 ];
 
             auto normalize =
-                MatScale( { 4.0 / extent.x, 4.0 / extent.y, 2 / extent.z } ) *
                 MatTranslate( { -centre.x, -centre.y, -centre.z } );
 
             auto finalTransform = transform * normalize;
