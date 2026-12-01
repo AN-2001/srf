@@ -27,6 +27,9 @@ Polyline2DType projectCurve( const Polyline3DType &curve );
 AABB2DType computeAABB( const Polyline2DType &polyline );
 AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline );
 
+/* Forward decleration. */
+struct SurfaceClass;
+
 class Curve2DQueriesClass {
     private:
         std::vector< Polyline3DType > curves;
@@ -96,4 +99,9 @@ class Curve2DQueriesClass {
                                             std::size_t k );
         friend PointCloudType uniformSampling( const Curve2DQueriesClass &query,
                                                std::size_t gridSize );
+
+        friend PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
+                                         const SurfaceClass &surface,
+                                         std::size_t rowPerNode, 
+                                         std::size_t colPerNode );
 };
