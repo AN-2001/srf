@@ -35,9 +35,9 @@ class LibSrfClass
     std::vector< Point2DType > pointsInHoles;
     Curve2DQueriesClass query;
     MeshStruct mesh;
-    RealType curveSubDivisonMaxDist;
     RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
+    SurfaceClass srf;
 
     struct SamplingConfig {
         enum {
@@ -94,11 +94,8 @@ class LibSrfClass
 
     public:
 
-    SurfaceClass srf;
 
-        LibSrfClass( RealType curveSubDivisonMaxDist = 0.1,
-                     RealType queryGridSizes = 0.1 ) :
-            curveSubDivisonMaxDist( curveSubDivisonMaxDist ),
+        LibSrfClass( RealType queryGridSizes = 0.1 ) :
             queryGridSizes( queryGridSizes ),
             palette( defaultPalette ),
             samplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
@@ -127,7 +124,7 @@ class LibSrfClass
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
             std::cerr << LOG_TAG "Built query structure.\n";
-            query = Curve2DQueriesClass( curves, queryGridSizes, curveSubDivisonMaxDist );
+            query = Curve2DQueriesClass( curves, queryGridSizes );
             srf = SurfaceClass( query, maxQuadTreeDepth, boundaryBlendingRadius );
             std::cerr << LOG_TAG "Built surface.\n";
             buildMesh();
@@ -289,8 +286,7 @@ PYBIND11_MODULE( libSrf, m ) {
 
     py::class_<LibSrfClass>(m, "LibSrfClass")
         .def( 
-                py::init< RealType, RealType >(),
-                py::arg( "curveSubDivisonMaxDist" ),
+                py::init< RealType >(),
                 py::arg( "queryGridSizes" )
         )
         .def(
@@ -383,8 +379,7 @@ PYBIND11_MODULE( libSrf, m ) {
             &LibSrfClass::setAdaptiveSampling,
             py::arg( "rowsPerNode" ),
             py::arg( "colsPerNode" ),
-            "Sets the meshing mode to adaptive sampling" )
-        .def_readonly( "surface", &LibSrfClass::srf );
+            "Sets the meshing mode to adaptive sampling" );
 
     py::class_<MatType>(m, "MatType")
         .def("__matmul__", [](const MatType& a, const MatType& b)

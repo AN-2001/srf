@@ -51,7 +51,7 @@ class Curve2DQueriesClass {
         AABB2DType AABB;
         Curve2DQueriesClass() = default;
 
-        Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize, RealType maxSubdivisionDist ) :
+        Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize ) :
             curves( curves ),
             gridSize( gridSize )
         {
