@@ -137,9 +137,9 @@ class LibSrfClass
         }
 
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
-            anneal( std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
+            anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
-            IntegratorClass integrator( mesh, srf );
+            IntegratorClass integrator( mesh, srf, energy );
 
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
             for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
@@ -154,10 +154,19 @@ class LibSrfClass
             PpmImgClass< 600, 800 > img;
 
             AABB3DType AABB = computeAABB( mesh );
-            MeshStruct transformed = transform * mesh;
+
+            Point3DType centre = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5; 
+            Vector3DType extent = AABB[ 1 ] - AABB[ 0 ];
+
+            auto normalize =
+                MatScale( { 4.0 / extent.x, 4.0 / extent.y, 2 / extent.z } ) *
+                MatTranslate( { -centre.x, -centre.y, -centre.z } );
+
+            auto finalTransform = transform * normalize;
+
+            MeshStruct transformed = finalTransform * mesh;
 
             img.setPalette( this -> palette );
-
             for ( const auto &[ t1, t2, t3 ] : transformed.triangles ) {
                 Point3DType p0 = transformed.vertices[ t1 ];
                 Point3DType p1 = transformed.vertices[ t2 ];
@@ -171,7 +180,7 @@ class LibSrfClass
                 drawTriangle( tri, img.getView(), strokeColour );
             }
             if ( drawQuadTree )
-                srf.render( img.getView(), transform );
+                srf.render( img.getView(), finalTransform );
             std::ofstream output( file );
             output << img;
         }
@@ -345,7 +354,26 @@ PYBIND11_MODULE( libSrf, m ) {
         )
         .def( 
             "anneal",
-            &LibSrfClass::anneal,
+                [](
+                    LibSrfClass &self,
+                    std::uintptr_t energyFunction,
+                    std::size_t burnIn,
+                    std::size_t cooling,
+                    RealType betaStart,
+                    RealType betaEnd
+                  ) {
+                auto function = reinterpret_cast<EnergyFunctionType>(
+                        energyFunction
+                        );
+                return self.anneal(
+                        function,
+                        burnIn,
+                        cooling,
+                        betaStart,
+                        betaEnd
+                        );
+                },
+            py::arg( "energyFunction" ),
             py::arg( "burnIn" ) = 1'000'000,
             py::arg( "cooling" ) = 1'000'000,
             py::arg( "betaStart" ) = 1,

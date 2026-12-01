@@ -143,7 +143,7 @@ struct SurfaceClass {
         {
             for ( const auto &iter : leafList ) {
                 auto &domain = iter -> state.domain;
-                Quad3DType quad = trans * AABB2DToQuad( domain, 1.0 );
+                Quad3DType quad = trans * AABB2DToQuad( domain, 1000.0 );
                 RenderQuadStruct q{ 
                     .vertices = { quad.topLeft + quad.v1 + quad.v2,
                         quad.topLeft + quad.v1, 

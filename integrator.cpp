@@ -18,14 +18,13 @@ namespace
     }
 }
 
-
 RealType IntegratorClass::integrateEntireDomain() const
 {
     RealType res = 0.0;
     for ( const auto &tri : bvh.getAll() ) {
         res += integrateTriangle( tri, [&]( RealType x, RealType y ) -> RealType {
-                    auto grad = surface( Point2DType( x, y ) ).gradient;
-                    return std::sqrt( 1 + vector2DdotProduct( grad, grad ) );
+                    auto eval = surface( Point2DType( x, y ) );
+                    return energy( x, y, eval.value, eval.gradient.x, eval.gradient.y );
                 });
     }
     return res;
@@ -43,23 +42,18 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
             {
                 Point2DType p(x, y);
 
-                const auto baseline = surface(p, node).gradient;
+                const auto baseline = surface(p, node);
+                const auto oldState = surface.evalSingleState( node -> state, p );
+                const auto newState = surface.evalSingleState( proposal, p );
 
-                const auto oldGrad =
-                    baseline +
-                    surface.evalSingleState(node->state, p).gradient;
+                RealType oldVal = baseline.value + oldState.value;
+                RealType newVal = baseline.value + newState.value;
 
-                const auto newGrad =
-                    baseline +
-                    surface.evalSingleState(proposal, p).gradient;
+                Vector2DType oldGradient = baseline.gradient + oldState.gradient;
+                Vector2DType newGradient = baseline.gradient + newState.gradient;
 
-                const RealType oldValue =
-                    std::sqrt(1.0 + vector2DdotProduct(oldGrad, oldGrad));
-
-                const RealType newValue =
-                    std::sqrt(1.0 + vector2DdotProduct(newGrad, newGrad));
-
-                return newValue - oldValue;
+                return energy( x, y, newVal, newGradient.x, newGradient.y ) - 
+                       energy( x, y, oldVal, oldGradient.x, newGradient.y );
             } );
     }
     return res;
