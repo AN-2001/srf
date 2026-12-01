@@ -23,20 +23,14 @@ using Polyline3DType = std::vector< Point3DType >;
 /* Projects a 3D curve to a 2D one by discarding the Z component. */
 Polyline2DType projectCurve( const Polyline3DType &curve );
 
-/* Subdivides a curve so that the planar( x-y ) distance between any two adjascent vertices */
-/* is less or equal to maxDist. */
-Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealType maxDist );
-
 /* Computes the AABB of a 2D curve. */
 AABB2DType computeAABB( const Polyline2DType &polyline );
 AABB2DType computeAABB( const std::vector< Polyline2DType > &polyline );
 
 class Curve2DQueriesClass {
     private:
-        std::vector< Polyline3DType > originalCurves;
-        std::vector< Polyline2DType > originalProjections;
-        std::vector< Polyline3DType > subdividedCurves;
-        std::vector< Polyline2DType > subdividedProjections;
+        std::vector< Polyline3DType > curves;
+        std::vector< Polyline2DType > projections;
         RealType gridSize;
         std::size_t gridWidth;
         std::size_t gridHeight;
@@ -58,18 +52,12 @@ class Curve2DQueriesClass {
         Curve2DQueriesClass() = default;
 
         Curve2DQueriesClass( const std::vector< Polyline3DType > &curves, RealType gridSize, RealType maxSubdivisionDist ) :
-            originalCurves( curves ),
+            curves( curves ),
             gridSize( gridSize )
         {
-            for ( const auto &c : originalCurves ) {
-                subdividedCurves.push_back( subdivideCurveUsingPlanarDist( c, maxSubdivisionDist ) );
-                originalProjections.push_back( projectCurve( c ) );
-            }
-
-            for ( const auto &c : subdividedCurves )
-                subdividedProjections.push_back( projectCurve( c ) );
-
-            AABB = computeAABB( originalProjections );
+            for ( const auto &c : curves )
+                projections.push_back( projectCurve( c ) );
+            AABB = computeAABB( projections );
             gridWidth = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].x - AABB[ 0 ].x ) / gridSize ) + 1 );
             gridHeight = static_cast< std::size_t >( std::ceil( ( AABB[ 1 ].y - AABB[ 0 ].y ) / gridSize ) + 1 );
             buildDistGrid();
@@ -94,12 +82,12 @@ class Curve2DQueriesClass {
         [[nodiscard]] bool AABB2DIntersection( const AABB2DType &AABB ) const;
         [[nodiscard]] Point3DType sampleCurve( std::size_t id, std::size_t indx ) const 
         {
-            return subdividedCurves[ id ][ indx ];
+            return curves[ id ][ indx ];
         }
 
         [[nodiscard]] std::vector< Polyline2DType > &getProjections()
         {
-            return subdividedProjections;
+            return projections;
         }
 
         /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */

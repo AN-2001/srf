@@ -21,32 +21,6 @@ Polyline2DType projectCurve( const Polyline3DType &curve )
     return res;
 }
 
-Polyline3DType subdivideCurveUsingPlanarDist( const Polyline3DType &curve, RealType maxDist )
-{
-    return curve;
-
-    Polyline3DType ret;
-    if ( curve.size() <= 2 )
-        return curve;
-
-    std::size_t prev = curve.size() - 1;
-    std::size_t curr = 0;
-    for ( ; curr < curve.size(); prev = curr++ ) {
-        const auto &vPrev = curve[ prev ];
-        const auto &vCurr = curve[ curr ];
-
-        const auto &diff = vCurr - vPrev;
-        RealType len = vector2Dlen( diff.xy() );
-        unsigned divisions = std::max( 1u, static_cast< unsigned >( std::ceil( len / maxDist ) ) );
-        for ( std::size_t i = 0; i < divisions; ++i ) {
-            RealType t = RealType( i ) / divisions;
-            ret.push_back( vPrev + diff * t );
-        }
-    }
-
-    return ret;
-}
-
 AABB2DType computeAABB( const Polyline2DType &polyline )
 {
     AABB2DType ret{ { { INFINITY, INFINITY }, { -INFINITY, -INFINITY } } };
@@ -86,7 +60,7 @@ void Curve2DQueriesClass::buildDistGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            gridView[ i, j ] = exactDistToBoundary( subdividedProjections, p );
+            gridView[ i, j ] = exactDistToBoundary( projections, p );
         }
     }
 }
@@ -98,7 +72,7 @@ void Curve2DQueriesClass::buildHeightGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            heightGridView[ i, j ] = exactClosesetHeightOnBoundary( subdividedCurves, p );
+            heightGridView[ i, j ] = exactClosesetHeightOnBoundary( curves, p );
         }
     }
 }
@@ -110,7 +84,7 @@ void Curve2DQueriesClass::buildDistGradGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            distGradGridView[ i, j ] = exactDistToBoundaryGradient( subdividedProjections, p );
+            distGradGridView[ i, j ] = exactDistToBoundaryGradient( projections, p );
         }
     }
 
@@ -123,7 +97,7 @@ void Curve2DQueriesClass::buildHeightGradGrid()
     for ( std::size_t i = 0; i < gridHeight; i++ ) {
         for ( std::size_t j = 0; j < gridWidth; j++ ) {
             Point2DType p = AABB[ 0 ] + Vector2DType{ j * gridSize,  i * gridSize };
-            distGradGridView[ i, j ] = exactClosestHeightOnBoundaryGradient( subdividedCurves, p );
+            distGradGridView[ i, j ] = exactClosestHeightOnBoundaryGradient( curves, p );
         }
     }
 
@@ -132,7 +106,7 @@ void Curve2DQueriesClass::buildHeightGradGrid()
 bool Curve2DQueriesClass::isInside( const Point2DType &p ) const
 {
     bool inside = false;
-    for ( const auto &b : subdividedProjections )
+    for ( const auto &b : projections )
         inside = ::isInside( b, p, inside );
     return inside;
 }
@@ -207,7 +181,7 @@ RealType Curve2DQueriesClass::approxDistToBoundary( const Point2DType &p ) const
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation( distGrid, p );
 #else
-    return exactDistToBoundary( subdividedProjections, p );
+    return exactDistToBoundary( projections, p );
 #endif
 }
 
@@ -216,7 +190,7 @@ RealType Curve2DQueriesClass::approxHeightOnClosestBoundary( const Point2DType &
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation( heightGrid, p );
 #else
-    return exactClosesetHeightOnBoundary( subdividedCurves, p );
+    return exactClosesetHeightOnBoundary( curves, p );
 #endif
 }
 
@@ -225,7 +199,7 @@ Vector2DType Curve2DQueriesClass::approxDistToBoundaryGradient( const Point2DTyp
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation2D( distGradGrid, p );
 #else
-    return exactDistToBoundaryGradient( subdividedProjections, p );
+    return exactDistToBoundaryGradient( projections, p );
 #endif
 }
 
@@ -234,7 +208,7 @@ Vector2DType Curve2DQueriesClass::approxHeightOnClosestBoundaryGradient( const P
 #ifndef USE_EXACT_CURVE_QUERY
     return bilinearInterpolation2D( heightGradGrid, p );
 #else
-    return exactClosestHeightOnBoundaryGradient( subdividedCurves, p );
+    return exactClosestHeightOnBoundaryGradient( curves, p );
 #endif
 }
 
@@ -424,7 +398,7 @@ static inline bool isInside(
 
 bool Curve2DQueriesClass::AABB2DIntersection( const AABB2DType &AABB ) const
 {
-    for ( const auto &c : originalProjections )
+    for ( const auto &c : projections )
     {
         std::size_t i, j;
         i = 0;

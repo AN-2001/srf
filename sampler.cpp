@@ -35,7 +35,7 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
     };
 
     std::stack< Point2DType > activeList;
-    for ( const auto &c : query.subdividedProjections ) {
+    for ( const auto &c : query.projections ) {
         for ( const auto &p : c ) {
             const auto &[ i, j ] = coordsToGrid( p );
             activeList.push( p );
@@ -168,7 +168,7 @@ PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
                 if ( unique.find( p ) != unique.end() )
                     continue;
                 unique.insert( p );
-                if ( query.isInside( p ) )
+                if ( query.approxDistToBoundary( p ) > EPS )
                     ret.push_back( p );
             }
         }

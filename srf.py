@@ -58,9 +58,14 @@ for i in range( 32 ):
     t = ( i / 32.0 )
     polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
-srf.setBoundary( polyline )
+for i in range( 32 ):
+    t = ( i / 32.0 )
+    hole.append( ( 1.0 * math.cos( t * math.pi * 2 ), 1.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
-srf.setAdaptiveSampling( 4, 4 )
+srf.setBoundary( polyline )
+srf.addHole( hole, ( 0.0, 0.0 ) )
+
+srf.setAdaptiveSampling( 5, 5 )
 
 srf.prepare( 1, 0.1 )
 
