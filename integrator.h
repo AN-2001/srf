@@ -14,18 +14,19 @@
 
 #include "defs.h"
 #include "geom.h"
+#include "bvh.h"
 #include "mesh.h"
 #include "surface.h"
 
 class IntegratorClass
 {
     private:
-        const MeshStruct &mesh;
+        TriangleBVH bvh;
         const SurfaceClass &surface;
     public:
         IntegratorClass( const MeshStruct &mesh,
                          const SurfaceClass &surface )
-            : mesh( mesh ),
+            : bvh( mesh ),
               surface( surface )
         {}
 

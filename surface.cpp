@@ -214,7 +214,7 @@ constexpr QuadTreeNodeStruct* buildQuadTreeNode( QuadTreeNodeStruct *parent,
     vector.push_back( ret );
 
     ret -> state.mu = domain[ 0 ] + ( domain[ 1 ] - domain[ 0 ] ) * 0.5f;
-    ret -> state.sigma = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
+    ret -> state.sigma = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) ) * 0.5;
     ret -> state.coefficient = 0.0;
     ret -> influencerNodes = {};
     ret -> influenceeNodes = {};

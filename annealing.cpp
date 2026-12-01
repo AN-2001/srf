@@ -115,15 +115,14 @@ void scramble( const Curve2DQueriesClass &curveQuery,
     for ( auto &n : surface )
     {
         AABB2DType &domain = n -> state.domain;
-
-        Vector2DType rv = uniformUnitSquareSampler();
-        Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
-                         domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
+        // Vector2DType rv = uniformUnitSquareSampler();
+        // Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
+        //                  domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
         n -> state.coefficient = uniformUnitIntervalSampler() * scaler;
-        n -> state.sigma = scaler + uniformUnitIntervalSampler() * scaler * 2.0;
-        n -> state.mu = loc;
+        // n -> state.sigma = scaler + uniformUnitIntervalSampler() * scaler * 2.0;
+        // n -> state.mu = loc;
                         
     }
     surface.recomputeInfluenceNetwork();
