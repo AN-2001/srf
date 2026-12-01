@@ -13,6 +13,8 @@ the mesh and any underlying geometric objects.
 # Goals
 * Allow the optimizer to modify the boundary conditions by representing boundaries as a weighted sum of Gaussians, this will stop 
   the program from constraining the optimizer by enforcing an arbitrary constraint on the derivatives.
+* Simplify surface representation to optimize things.
+* Use multi-threading for integration.
 * Write unit/integration tests.
 * Plot graphs for convergence/comparison against known results.
 * Provide basic examples.
