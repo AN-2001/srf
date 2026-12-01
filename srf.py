@@ -49,7 +49,7 @@ def convert_ppm_to_png( input_dir ):
 def energy( x, y, S, Sx, Sy ): 
     return math.sqrt( 1 + Sx * Sx + Sy * Sy )
 
-srf = libSrf.LibSrfClass( 0.05, 0.005 )
+srf = libSrf.LibSrfClass( 0.005 )
 
 polyline = []
 hole = []
