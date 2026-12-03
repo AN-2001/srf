@@ -15,6 +15,7 @@
 #include "defs.h"
 #include "geom.h"
 #include "bvh.h"
+#include "integrationThreadPool.h"
 #include "mesh.h"
 #include "surface.h"
 
@@ -32,6 +33,7 @@ class IntegratorClass
         TriangleBVH bvh;
         const SurfaceClass &surface;
         EnergyFunctionType energy;
+        mutable IntegrationThreadPool< 4 > threadPool;
     public:
         IntegratorClass( const MeshStruct &mesh,
                          const SurfaceClass &surface,

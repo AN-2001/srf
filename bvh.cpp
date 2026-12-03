@@ -72,7 +72,9 @@ void TriangleBVH::queryAux( const AABB2DType &domain,
         return;
 
     if ( ref.isLeaf ) {
-        ret.insert( ret.end(), ref.first, ref.last );
+        for ( auto iter = ref.first; iter != ref.last; ++iter )
+            if ( AABB2DIntersection( iter -> AABB, domain ) )
+                ret.push_back( *iter );
         return;
     }
 

@@ -54,20 +54,16 @@ srf = libSrf.LibSrfClass( 0.005 )
 polyline = []
 hole = []
 
-for i in range( 6 ):
-    t = ( i / 6.0 )
-    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
-
 for i in range( 32 ):
     t = ( i / 32.0 )
-    hole.append( ( 0.5 * math.cos( t * math.pi * 2 ), 0.5 * math.sin( t * math.pi * 2 ), 1.0 ) ) 
+    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
 srf.setBoundary( polyline )
-srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( 5, 5 )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, 3, 3 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.01, 40  )
 
-srf.prepare( 1, 0.01 )
+srf.prepare( 4, 0.01 )
 
 integrals, accepted, rejected = srf.anneal( energy.address, 10_000, 50_000, 1, 50 )
 print( integrals[ -1 ] )
