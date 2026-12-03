@@ -36,6 +36,8 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
 {
     RealType res = 0.0;
     for ( const auto &tri : bvh.query( domain ) ) {
+        if ( !AABB2DIntersection( tri.AABB, domain ) )
+            continue;
         res += integrateTriangle(
             tri,
             [&](RealType x, RealType y) -> RealType

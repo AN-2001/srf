@@ -29,12 +29,11 @@ namespace py = pybind11;
 
 class LibSrfClass 
 {
-
     Polyline3DType boundary;
     std::vector< Polyline3DType > holes;
     std::vector< Point2DType > pointsInHoles;
     Curve2DQueriesClass query;
-    MeshStruct mesh;
+    MeshStruct integrationMesh, renderingMesh;
     RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
     SurfaceClass srf;
@@ -58,47 +57,81 @@ class LibSrfClass
                 std::size_t colsPerNode;
             } adaptiveConfig;
         };
-    } samplingConfig;
+    } integrationSamplingConfig, renderingSamplingConfig;
 
     private:
         void buildMesh()
         {
-            PointCloudType samples;
-            switch ( samplingConfig.mode ) {
+            PointCloudType integrationSamples, renderingSamples;
+            switch ( integrationSamplingConfig.mode ) {
                 case SamplingConfig::POISSON_DISK:
-                    samples = poissonDiskSampling( query,
-                            samplingConfig.poissonDiskConfig.maxDist,
-                            samplingConfig.poissonDiskConfig.maxAttempts );
+                    integrationSamples = poissonDiskSampling( query,
+                            integrationSamplingConfig.poissonDiskConfig.maxDist,
+                            integrationSamplingConfig.poissonDiskConfig.maxAttempts );
                     break;
                 case SamplingConfig::UNIFORM:
-                    samples = uniformSampling( query,
-                            samplingConfig.uniformConfig.gridSize );
+                    integrationSamples = uniformSampling( query,
+                            integrationSamplingConfig.uniformConfig.gridSize );
                     break;
                 case SamplingConfig::ADAPTIVE:
-                    samples = quadTreeSampling( query,
+                    integrationSamples = quadTreeSampling( query,
                             srf,
-                            samplingConfig.adaptiveConfig.rowsPerNode,
-                            samplingConfig.adaptiveConfig.colsPerNode );
+                            integrationSamplingConfig.adaptiveConfig.rowsPerNode,
+                            integrationSamplingConfig.adaptiveConfig.colsPerNode );
                     break;
             }
-            std::cerr << LOG_TAG "Sampled points, number of points = " << samples.size() << ".\n";
+
+
+            switch ( renderingSamplingConfig.mode ) {
+                case SamplingConfig::POISSON_DISK:
+                    renderingSamples = poissonDiskSampling( query,
+                            renderingSamplingConfig.poissonDiskConfig.maxDist,
+                            renderingSamplingConfig.poissonDiskConfig.maxAttempts );
+                    break;
+                case SamplingConfig::UNIFORM:
+                    renderingSamples = uniformSampling( query,
+                            renderingSamplingConfig.uniformConfig.gridSize );
+                    break;
+                case SamplingConfig::ADAPTIVE:
+                    renderingSamples = quadTreeSampling( query,
+                            srf,
+                            renderingSamplingConfig.adaptiveConfig.rowsPerNode,
+                            renderingSamplingConfig.adaptiveConfig.colsPerNode );
+                    break;
+            }
+
+            std::cerr << LOG_TAG "Sampled integration points, number of points = " << integrationSamples.size() << ".\n";
+            std::cerr << LOG_TAG "Sampled rendering points, number of points = " << renderingSamples.size() << ".\n";
             auto &projections = query.getProjections();
-            this -> mesh = meshBuild( projections[ 0 ], 
-                    samples,
+            this -> integrationMesh = meshBuild( projections[ 0 ], 
+                    integrationSamples,
                     [&]( std::size_t id, std::size_t indx ){
                         return query.sampleCurve( id, indx ).z;
                     },
                     { projections.begin() + 1, projections.end() }, pointsInHoles );
-            std::cerr << LOG_TAG "Triangulated mesh.\n";
+
+            this -> renderingMesh = meshBuild( projections[ 0 ], 
+                    renderingSamples,
+                    [&]( std::size_t id, std::size_t indx ){
+                        return query.sampleCurve( id, indx ).z;
+                    },
+                    { projections.begin() + 1, projections.end() }, pointsInHoles );
+            std::cerr << LOG_TAG "Triangulated meshes.\n";
         }
 
     public:
+
+        enum class MeshType {
+            Integration,
+            Rendering
+        };
 
 
         LibSrfClass( RealType queryGridSizes = 0.1 ) :
             queryGridSizes( queryGridSizes ),
             palette( defaultPalette ),
-            samplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
+            integrationSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } ),
+            renderingSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
         {
         }
 
@@ -129,18 +162,18 @@ class LibSrfClass
             std::cerr << LOG_TAG "Built surface.\n";
             buildMesh();
             std::cerr << LOG_TAG "Built mesh.\n";
-            for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
-                mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
         }
 
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
             anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
-            IntegratorClass integrator( mesh, srf, energy );
+            IntegratorClass integrator( integrationMesh, srf, energy );
 
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
-            for ( std::size_t i = mesh.boundaryCutoff; i < mesh.vertices.size(); ++i )
-                mesh.vertices[ i ].z = srf( mesh.vertices[ i ].xy() ).value;
+
+            for ( std::size_t i = renderingMesh.boundaryCutoff; i < renderingMesh.vertices.size(); ++i )
+                renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).value;
+
             std::cerr << LOG_TAG "Annealed surface.\n";
             srf.printStates();
             return { ret.integrals, ret.accepeted, ret.rejected };
@@ -150,7 +183,7 @@ class LibSrfClass
         {
             PpmImgClass< 600, 800 > img;
 
-            AABB3DType AABB = computeAABB( mesh );
+            AABB3DType AABB = computeAABB( renderingMesh );
 
             Point3DType centre = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5; 
 
@@ -159,7 +192,7 @@ class LibSrfClass
 
             auto finalTransform = transform * normalize;
 
-            MeshStruct transformed = finalTransform * mesh;
+            MeshStruct transformed = finalTransform * renderingMesh;
 
             img.setPalette( this -> palette );
             for ( const auto &[ t1, t2, t3 ] : transformed.triangles ) {
@@ -169,9 +202,9 @@ class LibSrfClass
 
                 RenderTriangleStruct tri{
                     .vertices = { p0, p1, p2 },
-                    .cols = { ( mesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
-                              ( mesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
-                              ( mesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
+                    .cols = { ( renderingMesh.vertices[ t1 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
+                              ( renderingMesh.vertices[ t2 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ),
+                              ( renderingMesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
                 drawTriangle( tri, img.getView(), strokeColour );
             }
             if ( drawQuadTree )
@@ -189,24 +222,41 @@ class LibSrfClass
                 render( std::string( buff ), frameTransforms[ i ], strokeColour, drawQuadTree );
             }
         }
-        void setPoissonDiskSampling( RealType maxDist, std::size_t maxAttempts )
+        void setPoissonDiskSampling( MeshType mesh, RealType maxDist, std::size_t maxAttempts )
         {
-            samplingConfig.mode = SamplingConfig::POISSON_DISK;
-            samplingConfig.poissonDiskConfig.maxDist = maxDist;
-            samplingConfig.poissonDiskConfig.maxAttempts = maxAttempts;
+            if ( mesh == MeshType::Integration ) {
+                integrationSamplingConfig.mode = SamplingConfig::POISSON_DISK;
+                integrationSamplingConfig.poissonDiskConfig.maxDist = maxDist;
+                integrationSamplingConfig.poissonDiskConfig.maxAttempts = maxAttempts;
+            } else {
+                renderingSamplingConfig.mode = SamplingConfig::POISSON_DISK;
+                renderingSamplingConfig.poissonDiskConfig.maxDist = maxDist;
+                renderingSamplingConfig.poissonDiskConfig.maxAttempts = maxAttempts;
+            }
         }
 
-        void setUniformSampling( std::size_t gridSize )
+        void setUniformSampling( MeshType mesh, std::size_t gridSize )
         {
-            samplingConfig.mode = SamplingConfig::UNIFORM;
-            samplingConfig.uniformConfig.gridSize = gridSize;
+            if ( mesh == MeshType::Integration ) {
+                integrationSamplingConfig.mode = SamplingConfig::UNIFORM;
+                integrationSamplingConfig.uniformConfig.gridSize = gridSize;
+            } else {
+                renderingSamplingConfig.mode = SamplingConfig::UNIFORM;
+                renderingSamplingConfig.uniformConfig.gridSize = gridSize;
+            }
         }
 
-        void setAdaptiveSampling( std::size_t rowsPerNode, std::size_t colsPerNode )
+        void setAdaptiveSampling( MeshType mesh, std::size_t rowsPerNode, std::size_t colsPerNode )
         {
-            samplingConfig.mode = SamplingConfig::ADAPTIVE;
-            samplingConfig.adaptiveConfig.rowsPerNode = rowsPerNode;
-            samplingConfig.adaptiveConfig.colsPerNode = colsPerNode;
+            if ( mesh == MeshType::Integration ) {
+                integrationSamplingConfig.mode = SamplingConfig::ADAPTIVE;
+                integrationSamplingConfig.adaptiveConfig.rowsPerNode = rowsPerNode;
+                integrationSamplingConfig.adaptiveConfig.colsPerNode = colsPerNode;
+            } else {
+                renderingSamplingConfig.mode = SamplingConfig::ADAPTIVE;
+                renderingSamplingConfig.adaptiveConfig.rowsPerNode = rowsPerNode;
+                renderingSamplingConfig.adaptiveConfig.colsPerNode = colsPerNode;
+            }
         }
 
 };
@@ -336,6 +386,7 @@ PYBIND11_MODULE( libSrf, m ) {
         .def( 
             "setPoissonDiskSampling",
             &LibSrfClass::setPoissonDiskSampling,
+            py::arg( "meshType" ),
             py::arg( "maxDist" ),
             py::arg( "maxAttempts" ),
             "Sets the meshing mode to Poisson disk sampling"
@@ -343,6 +394,7 @@ PYBIND11_MODULE( libSrf, m ) {
         .def( 
             "setUniformSampling",
             &LibSrfClass::setUniformSampling,
+            py::arg( "meshType" ),
             py::arg( "gridSize" ),
             "Sets the meshing mode to uniform sampling"
         )
@@ -377,9 +429,15 @@ PYBIND11_MODULE( libSrf, m ) {
         .def( 
             "setAdaptiveSampling",
             &LibSrfClass::setAdaptiveSampling,
+            py::arg( "meshType" ),
             py::arg( "rowsPerNode" ),
             py::arg( "colsPerNode" ),
             "Sets the meshing mode to adaptive sampling" );
+
+    py::enum_<LibSrfClass::MeshType>(m, "MeshType")
+    .value("Integration", LibSrfClass::MeshType::Integration)
+    .value("Rendering", LibSrfClass::MeshType::Rendering)
+    .export_values();
 
     py::class_<MatType>(m, "MatType")
         .def("__matmul__", [](const MatType& a, const MatType& b)
