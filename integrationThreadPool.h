@@ -18,9 +18,8 @@
 /* of work that it has to perform. Synchronization is performed via simple     */
 /* condition variables.                                                        */
 
-
-#include "bvh.h"
 #include "defs.h"
+#include "quadratureUnits.h"
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
@@ -40,19 +39,25 @@ class IntegrationThreadPool
     bool stop;
     std::size_t completedWorkers;
 
-    const std::vector< IntegrationTriangleStruct > *work;
+    const std::vector< int > *work;
     const std::function< RealType( RealType, RealType ) > *workFunction;
+
+    std::span< RealType > measures;
+    QuadratureUnitsClass::NestedPointView points;
 
     private:
 
         RealType integrateTriangle(
-            const IntegrationTriangleStruct &tri,
+            int idx,
             const std::function< RealType( RealType, RealType )> &function )
         {
             RealType result = 0.0;
-            for ( const auto &qp : tri.quadraturePoints )
-                result += qp.z * function( qp.x, qp.y );
-            return tri.area * result;
+            for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i )  {
+                auto point = points[ idx, i ];
+                result += point.w * function( point.x, point.y );
+            }
+
+            return measures[ idx ] * result;
         }
 
         RealType integrationWorkFunction( std::size_t id )
@@ -97,11 +102,13 @@ class IntegrationThreadPool
         
     public:
 
-        IntegrationThreadPool() :
+        IntegrationThreadPool( std::span< RealType > measures, QuadratureUnitsClass::NestedPointView points ) :
             generation( 0 ),
             stop( false ),
             completedWorkers( 0 ),
-            work( nullptr )
+            work( nullptr ),
+            measures( measures ),
+            points( points )
         {
             /* Create N threads while giving each thread its ID. */
             for ( std::size_t i = 0; i < N; ++i )
@@ -125,7 +132,7 @@ class IntegrationThreadPool
                 threads[ i ].join();
         }
         
-        RealType postWork( const std::vector< IntegrationTriangleStruct > *work,
+        RealType postWork( const std::vector< int > *work,
                            const std::function< RealType(RealType, RealType) > *workFunction )
         {
             /* The idea here is to set the work array, and then update the cv. */

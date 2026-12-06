@@ -102,11 +102,17 @@ SurfaceEvalStruct SurfaceClass::evalSingleState( const StateComponentStruct &sta
 
     RealType fallOff = 1.0 - computeGaussian( dist, 0.0, blendingRadius );
     Vector2DType fallOffGrad = distGrad * ( -computeGaussianDerivative( dist, 0.0, blendingRadius ) );
+
+    RealType baseline = curveQuery.approxHeightOnClosestBoundary( point );
+
+    Vector2DType baselineGrad = curveQuery.approxHeightOnClosestBoundaryGradient( point );
+
     SurfaceEvalStruct ret;
 
-    ret.value = funcVal.value * fallOff;
-    ret.gradient = funcVal.gradient * fallOff + funcVal.value * fallOffGrad;
-
+    ret.value = baseline + ( funcVal.value - baseline ) * fallOff;
+    ret.gradient = baselineGrad +
+                  ( funcVal.gradient - baselineGrad ) * fallOff +
+                  ( funcVal.value - baseline ) * fallOffGrad;
     return ret;
 }
 

@@ -14,9 +14,9 @@
 
 #include "defs.h"
 #include "geom.h"
-#include "bvh.h"
+#include "triBvh.h"
 #include "integrationThreadPool.h"
-#include "mesh.h"
+#include "quadratureUnits.h"
 #include "surface.h"
 
 using EnergyFunctionType = RealType (*)(
@@ -35,12 +35,13 @@ class IntegratorClass
         EnergyFunctionType energy;
         mutable IntegrationThreadPool< 4 > threadPool;
     public:
-        IntegratorClass( const MeshStruct &mesh,
+        IntegratorClass( QuadratureUnitsClass &units,
                          const SurfaceClass &surface,
                          EnergyFunctionType energy )
-            : bvh( mesh ),
+            : bvh( units.getAABBs(), units.getCentroids() ),
               surface( surface ),
-              energy( energy )
+              energy( energy ),
+              threadPool( units.getMeasures(), units.getNestedPoints() )
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;

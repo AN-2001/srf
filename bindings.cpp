@@ -167,8 +167,8 @@ class LibSrfClass
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
             anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
-            IntegratorClass integrator( integrationMesh, srf, energy );
-
+            QuadratureUnitsClass units( integrationMesh );
+            IntegratorClass integrator( units, srf, energy );
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
             for ( std::size_t i = renderingMesh.boundaryCutoff; i < renderingMesh.vertices.size(); ++i )

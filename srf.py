@@ -60,13 +60,12 @@ for i in range( 32 ):
 
 srf.setBoundary( polyline )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, 3, 3 )
-srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.01, 40  )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, 2, 2 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.1, 40  )
 
-srf.prepare( 4, 0.01 )
+srf.prepare( 3, 0.01 )
 
 integrals, accepted, rejected = srf.anneal( energy.address, 10_000, 50_000, 1, 50 )
-print( integrals[ -1 ] )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
