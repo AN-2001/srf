@@ -20,15 +20,10 @@
 #include "surface.h"
 
 using EnergyFunctionType = RealType (*)(
-    RealType x,
-    RealType y,
+    RealType x, RealType y,
     RealType S,
-    RealType Sx,
-    RealType Sy,
-    RealType Sxx,
-    RealType Sxy,
-    RealType Syx,
-    RealType Syy
+    RealType Sx, RealType Sy,
+    RealType Sxx, RealType Sxy, RealType Syx, RealType Syy
 );
 
 class IntegratorClass

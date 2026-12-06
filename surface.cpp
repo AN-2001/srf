@@ -31,8 +31,14 @@ void SurfaceClass::flush()
 {
     for ( auto &p : points ) {
         auto val = (*this)( Point2DType( p.x, p.y ) );
+
         p.S = val.val;
         p.Sx = val.grad.x;
         p.Sy = val.grad.y;
+
+        p.Sxx = val.hessian[ 0 ][ 0 ];
+        p.Sxy = val.hessian[ 0 ][ 1 ];
+        p.Syx = val.hessian[ 1 ][ 0 ];
+        p.Syy = val.hessian[ 1 ][ 1 ];
     }
 }

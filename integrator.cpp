@@ -16,9 +16,10 @@ RealType IntegratorClass::integrateEntireDomain() const
                     if ( types[ idx ] == QuadratureUnitType::TRIANGLE ) {
                         for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
                             auto &point = points[ idx, i ];
-                            res += point.w * energy( point.x, point.y, point.S, point.Sx,
-                                                     point.Sy, point.Sxx,
-                                                     point.Sxy, point.Syx, point.Syy );
+                            res += point.w * energy( point.x, point.y,
+                                                     point.S,
+                                                     point.Sx, point.Sy,
+                                                     point.Sxx, point.Sxy, point.Syx, point.Syy );
                         }
                     } else {
                         for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
@@ -57,11 +58,13 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
                             RealType proposedSyy = point.Syy - eval0.hessian[ 1 ][ 1 ] + eval1.hessian[ 1 ][ 1 ];
 
                             res += point.w * ( 
-                                    energy( point.x, point.y, proposedS,
-                                            proposedSx, proposedSy, proposedSxx,
-                                            proposedSxy, proposedSyx, proposedSyy ) - 
                                     energy( point.x, point.y,
-                                            point.S, point.Sx, point.Sy,
+                                            proposedS,
+                                            proposedSx, proposedSy,
+                                            proposedSxx, proposedSxy, proposedSyx, proposedSyy ) - 
+                                    energy( point.x, point.y,
+                                            point.S,
+                                            point.Sx, point.Sy,
                                             point.Sxx, point.Sxy, point.Syx, point.Syy )
                                     ); 
                         }

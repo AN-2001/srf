@@ -49,9 +49,9 @@ def convert_ppm_to_png( input_dir ):
     print( f"Converted {len( frames )} PPM files to PNG." )
     print( f"Deleted {len( frames )} PPM files." )
 
-@numba.cfunc( signature )
-def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ): 
-    return math.sqrt( 1 + Sx*Sx + Sy * Sy )
+@numba.cfunc(signature)
+def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
+    return ( Sxx - 0.1 ) ** 2
 
 srf = libSrf.LibSrfClass( 0.005 )
 
