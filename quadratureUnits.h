@@ -16,8 +16,6 @@
 #include <mdspan>
 #include <span>
 
-static constexpr int QUADRATURE_POINTS_PER_UNIT = 7;
-
 enum class QuadratureUnitType {
     TRIANGLE,
     LINE

@@ -15,7 +15,7 @@
 #include "defs.h"
 #include "geom.h"
 #include "triBvh.h"
-#include "integrationThreadPool.h"
+#include "threadPool.h"
 #include "quadratureUnits.h"
 #include "surface.h"
 
@@ -32,13 +32,22 @@ class IntegratorClass
     private:
         TriangleBVH bvh;
         EnergyFunctionType energy;
-        mutable IntegrationThreadPool< 4 > threadPool;
+        ThreadPool< NUM_THREADS > &threadPool;
+
+        QuadratureUnitsClass::NestedPointView points;
+        std::span< RealType > measures;
+        std::span< QuadratureUnitType > types;
+
     public:
         IntegratorClass( QuadratureUnitsClass &units,
-                         EnergyFunctionType energy )
+                         EnergyFunctionType energy,
+                         ThreadPool< NUM_THREADS > &pool )
             : bvh( units.getAABBs(), units.getCentroids() ),
               energy( energy ),
-              threadPool( units.getMeasures(), units.getNestedPoints(), units.getTypes() )
+              threadPool( pool ),
+              points( units.getNestedPoints() ),
+              measures( units.getMeasures() ),
+              types( units.getTypes() )
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;

@@ -31,6 +31,7 @@
 #include "random.h"
 #include <cstdio>
 #include "quadTree.h"
+#include "threadPool.h"
 
 struct SurfaceEvalStruct {
     RealType val;
@@ -71,12 +72,15 @@ class SurfaceClass {
     std::vector< MarkovStateComponent > states;
     std::span< QuadraturePointStruct > points;
     PointBVH bvh;
+    ThreadPool< NUM_THREADS > &threadPool;
 
     public:
         SurfaceClass( std::span< QuadraturePointStruct > points,
-                      const QuadTree &quadTree ) :
+                      const QuadTree &quadTree,
+                      ThreadPool< NUM_THREADS > &pool ) :
             points( points ),
-            bvh( points )
+            bvh( points ),
+            threadPool( pool )
         {
             for ( const auto &node : quadTree ) {
                 states.push_back( { .domain = node -> domain } );

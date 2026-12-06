@@ -1,4 +1,5 @@
 #include "integrator.h"
+#include "quadratureUnits.h"
 #include "surface.h"
 #include "triBvh.h"
 #include "defs.h"
@@ -9,18 +10,25 @@
 RealType IntegratorClass::integrateEntireDomain() const
 {
     std::vector< int > work = bvh.getAll();
-    std::function< RealType( RealType, RealType, RealType, RealType, RealType ) >
-        triFunction = [&]( RealType x, RealType y,
-                            RealType S, RealType Sx, RealType Sy ) -> RealType {
-                    return energy( x, y, S, Sx, Sy );
+    std::function< RealType( int ) >
+        workFunction = [&]( int idx ) -> RealType {
+                    RealType res = 0.0;
+                    if ( types[ idx ] == QuadratureUnitType::TRIANGLE ) {
+                        for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
+                            auto &point = points[ idx, i ];
+                            res += point.w * energy( point.x, point.y, point.S, point.Sx, point.Sy );
+                        }
+                    } else {
+                        for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
+                            auto &point = points[ idx, i ];
+                            RealType delta = point.S - point.constraint;
+                            res += point.w * delta * delta;
+                        }
+                    }
+
+                    return res * measures[ idx ];
                 };
-    std::function< RealType( RealType, RealType, RealType, RealType ) >
-        lineFunction = [&]( RealType x, RealType y,
-                            RealType S, RealType constraint ) -> RealType {
-                    RealType delta = S - constraint;
-                    return delta * delta;
-                };
-    return threadPool.postWork( &work, &triFunction, &lineFunction );
+    return threadPool.postWork( &work, &workFunction );
 }
 
 RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
@@ -28,30 +36,37 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
                                                 const MarkovStateComponent &proposed ) const
 {
     std::vector< int > work = bvh.query( domain );
-    std::function< RealType( RealType, RealType, RealType, RealType, RealType ) >
-        triFunction = [&]( RealType x, RealType y,
-                            RealType S, RealType Sx, RealType Sy ) -> RealType {
-                    const auto &eval0 = curr( Point2DType( x, y ) );
-                    const auto &eval1 = proposed( Point2DType( x, y ) );
+    std::function< RealType( int ) >
+        workFunction = [&]( int idx ) -> RealType {
+                    RealType res = 0.0;
+                    if ( types[ idx ] == QuadratureUnitType::TRIANGLE ) {
+                        for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
+                            auto &point = points[ idx, i ];
+                            const auto &eval0 = curr( Point2DType( point.x, point.y ) );
+                            const auto &eval1 = proposed( Point2DType( point.x, point.y ) );
 
-                    RealType proposedS = S - eval0.val + eval1.val;
-                    RealType proposedSx = Sx - eval0.grad.x + eval1.grad.x;
-                    RealType proposedSy = Sy - eval0.grad.y + eval1.grad.y;
+                            RealType proposedS = point.S - eval0.val + eval1.val;
+                            RealType proposedSx = point.Sx - eval0.grad.x + eval1.grad.x;
+                            RealType proposedSy = point.Sy - eval0.grad.y + eval1.grad.y;
 
-                    return energy( x, y, proposedS, proposedSx, proposedSy ) - 
-                           energy( x, y, S, Sx, Sy );
+                            res += point.w * ( 
+                                    energy( point.x, point.y, proposedS, proposedSx, proposedSy ) - 
+                                    energy( point.x, point.y, point.S, point.Sx, point.Sy )
+                                    ); 
+                        }
+                    } else {
+                        for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
+                            auto &point = points[ idx, i ];
+                            const auto &eval0 = curr( Point2DType( point.x, point.y ) );
+                            const auto &eval1 = proposed( Point2DType( point.x, point.y ) );
+                            RealType proposedS = point.S - eval0.val + eval1.val;
+                            RealType delta0 = point.S - point.constraint;
+                            RealType delta1 = proposedS - point.constraint;
+                            res += point.w * ( delta1 * delta1 - delta0 * delta0 );
+                        }
+                    }
+
+                    return res * measures[ idx ];
                 };
-    std::function< RealType( RealType, RealType, RealType, RealType ) >
-        lineFunction = [&]( RealType x, RealType y,
-                            RealType S, RealType constraint ) -> RealType {
-                    const auto &eval0 = curr( Point2DType( x, y ) );
-                    const auto &eval1 = proposed( Point2DType( x, y ) );
-
-                    RealType proposedS = S - eval0.val + eval1.val;
-
-                    RealType delta0 = S - constraint;
-                    RealType delta1 = proposedS - constraint;
-                    return delta1 * delta1 - delta0 * delta0;
-                };
-    return threadPool.postWork( &work, &triFunction, &lineFunction );
+    return threadPool.postWork( &work, &workFunction );
 }

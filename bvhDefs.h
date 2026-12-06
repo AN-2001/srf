@@ -12,8 +12,6 @@
 #include "geom.h"
 #include <vector>
 
-constexpr std::size_t BVH_LEAF_SIZE = 4;
-
 struct BVHNode {
     AABB2DType AABB;
     int left, right, leafIndex; /* Indices of left and right children + leafIndex if it's a leaf */

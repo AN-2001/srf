@@ -19,6 +19,7 @@
 #include "surface.h"
 #include "render.h"
 #include "quadTree.h"
+#include "threadPool.h"
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -167,9 +168,10 @@ class LibSrfClass
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
             anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
+            ThreadPool< NUM_THREADS > threadPool;
             QuadratureUnitsClass units( integrationMesh );
-            SurfaceClass srf( units.getFlatPoints(), quadTree );
-            IntegratorClass integrator( units, energy );
+            SurfaceClass srf( units.getFlatPoints(), quadTree, threadPool );
+            IntegratorClass integrator( units, energy, threadPool );
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
             for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )

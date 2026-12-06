@@ -1,8 +1,8 @@
 /******************************************************************************\
-*  integrationThreadPool.h                                                     *
+*  threadPool.h                                                                *
 *                                                                              *
-*  This file implements a thread pool that's used by the integrator to         *
-*  accelerate integration.                                                     *
+*  This file implements a thread pool that's used by the system to distribute  *
+*  integration and surface sampling.                                           *
 *                                                                              *
 *              Written by A.N.                                  12-03-2026     *
 *                                                                              *
@@ -19,7 +19,6 @@
 /* condition variables.                                                        */
 
 #include "defs.h"
-#include "quadratureUnits.h"
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
@@ -28,7 +27,7 @@
 
 
 template < std::size_t N >
-class IntegrationThreadPool 
+class ThreadPool 
 {
     private:
 #if defined(__GNUC__) && !defined(__clang__)
@@ -56,41 +55,11 @@ class IntegrationThreadPool
     std::size_t completedWorkers;
 
     const std::vector< int > *work;
-    const std::function< RealType( RealType, RealType, RealType, RealType, RealType ) > *triFunction;
-    const std::function< RealType( RealType, RealType, RealType, RealType ) > *lineFunction;
-
-    std::span< RealType > measures;
-    QuadratureUnitsClass::NestedPointView points;
-    std::span< QuadratureUnitType > types;
+    const std::function< RealType( int ) > *workFunction;
 
     private:
 
-        RealType integrateTriangle(
-            int idx,
-            const std::function< RealType( RealType, RealType, RealType, RealType, RealType )> &triFunction )
-        {
-            RealType result = 0.0;
-            for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i )  {
-                auto point = points[ idx, i ];
-                result += point.w * triFunction( point.x, point.y, point.S, point.Sx, point.Sy );
-            }
-
-            return measures[ idx ] * result;
-        }
-
-        RealType integrateLine(
-            int idx,
-            const std::function< RealType( RealType , RealType, RealType, RealType )> &lineFunction )
-        {
-            RealType result = 0.0;
-            for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i )  {
-                auto point = points[ idx, i ];
-                result += point.w * lineFunction( point.x, point.y, point.S, point.constraint );
-            }
-            return measures[ idx ] * result;
-        }
-
-        RealType integrationWorkFunction( std::size_t id )
+        RealType threadWorkFunction( std::size_t id )
         {
             std::size_t lastGeneration = 0;
             /* Idea is to wait on the condition variable to get a signal that */
@@ -117,19 +86,13 @@ class IntegrationThreadPool
                 results[ id ].value = 0.0;
                 for ( ; startIndex != endIndex; ++startIndex ) {
                     int idx = ( *work )[ startIndex ];
-                    if ( types[ idx ] == QuadratureUnitType::TRIANGLE )
-                        results[ id ].value += integrateTriangle( idx, *triFunction );
-                    else
-                        results[ id ].value += integrateLine( idx, *lineFunction );
+                    results[ id ].value += (*workFunction)( idx );
 
                 }
 
                 if ( residual > id ) { /* If we have residual work for this thread! */
                     int idx = ( *work )[ N * numTriangles + id ];
-                    if ( types[ idx ] == QuadratureUnitType::TRIANGLE )
-                        results[ id ].value += integrateTriangle( idx, *triFunction );
-                    else
-                        results[ id ].value += integrateLine( idx, *lineFunction );
+                    results[ id ].value += (*workFunction)( idx );
                 }
 
                 {
@@ -144,26 +107,21 @@ class IntegrationThreadPool
         
     public:
 
-        IntegrationThreadPool( std::span< RealType > measures,
-                               QuadratureUnitsClass::NestedPointView points,
-                               std::span< QuadratureUnitType > types ) :
+        ThreadPool() :
             generation( 0 ),
             stop( false ),
             completedWorkers( 0 ),
-            work( nullptr ),
-            measures( measures ),
-            points( points ),
-            types( types )
+            work( nullptr )
         {
             /* Create N threads while giving each thread its ID. */
             for ( std::size_t i = 0; i < N; ++i )
                 threads[ i ] = std::thread(
-                        &IntegrationThreadPool::integrationWorkFunction,
+                        &ThreadPool::threadWorkFunction,
                         this,
                         i );
         }
 
-        ~IntegrationThreadPool()
+        ~ThreadPool()
         {
             {
                 /* Stop all threads. */
@@ -178,8 +136,7 @@ class IntegrationThreadPool
         }
         
         RealType postWork( const std::vector< int > *work,
-                           const std::function< RealType( RealType, RealType, RealType, RealType, RealType ) > *triFunction,
-                           const std::function< RealType( RealType, RealType, RealType, RealType ) > *lineFunction )
+                           const std::function< RealType( int ) > *function )
         {
             /* The idea here is to set the work array, and then update the cv. */
             /* This would wake up the workers and they perform the integration.*/
@@ -188,8 +145,7 @@ class IntegrationThreadPool
             {
                 std::unique_lock< std::mutex > lock( mutex );
                 this -> work = work;
-                this -> triFunction = triFunction;
-                this -> lineFunction = lineFunction;
+                this -> workFunction = function;
                 this -> completedWorkers = 0;
                 this -> generation++;
             }
@@ -202,8 +158,7 @@ class IntegrationThreadPool
                             return completedWorkers == N;
                         } );
                 this -> work = nullptr;
-                this -> triFunction = nullptr;
-                this -> lineFunction = nullptr;
+                this -> workFunction = nullptr;
             }
 
             RealType res = 0.0;
