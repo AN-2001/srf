@@ -92,7 +92,7 @@ class SurfaceClass {
 
     public:
         SurfaceClass( std::span< QuadraturePointStruct > points ) :
-            states( 16 ),
+            states( 1024 ),
             points( points ),
             bvh( points )
         {}

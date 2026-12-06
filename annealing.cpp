@@ -85,7 +85,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
 
         RealType newIntegral = integrator.integrateGivenDomain( region );
 
-        RealType delta = prevIntegral - newIntegral;
+        RealType delta = newIntegral - prevIntegral;
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);
