@@ -17,6 +17,7 @@
 #include "ppm.h"
 #include "sampler.h"
 #include "surface.h"
+#include "render.h"
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -36,7 +37,6 @@ class LibSrfClass
     MeshStruct integrationMesh, renderingMesh;
     RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
-    SurfaceClass srf;
 
     struct SamplingConfig {
         enum {
@@ -74,11 +74,15 @@ class LibSrfClass
                             integrationSamplingConfig.uniformConfig.gridSize );
                     break;
                 case SamplingConfig::ADAPTIVE:
-                    integrationSamples = quadTreeSampling( query,
-                            srf,
-                            integrationSamplingConfig.adaptiveConfig.rowsPerNode,
-                            integrationSamplingConfig.adaptiveConfig.colsPerNode );
+                    std::fprintf( stderr, "ADAPTIVE SAMPLING IS CURRENTLY UNSUPPRTED, EXITING\n" );
+                    std::exit( 1 );
                     break;
+                // case SamplingConfig::ADAPTIVE:
+                //     integrationSamples = quadTreeSampling( query,
+                //             srf,
+                //             integrationSamplingConfig.adaptiveConfig.rowsPerNode,
+                //             integrationSamplingConfig.adaptiveConfig.colsPerNode );
+                //     break;
             }
 
 
@@ -93,11 +97,15 @@ class LibSrfClass
                             renderingSamplingConfig.uniformConfig.gridSize );
                     break;
                 case SamplingConfig::ADAPTIVE:
-                    renderingSamples = quadTreeSampling( query,
-                            srf,
-                            renderingSamplingConfig.adaptiveConfig.rowsPerNode,
-                            renderingSamplingConfig.adaptiveConfig.colsPerNode );
+                    std::fprintf( stderr, "ADAPTIVE SAMPLING IS CURRENTLY UNSUPPRTED, EXITING\n" );
+                    std::exit( 1 );
                     break;
+                // case SamplingConfig::ADAPTIVE:
+                //     renderingSamples = quadTreeSampling( query,
+                //             srf,
+                //             renderingSamplingConfig.adaptiveConfig.rowsPerNode,
+                //             renderingSamplingConfig.adaptiveConfig.colsPerNode );
+                //     break;
             }
 
             std::cerr << LOG_TAG "Sampled integration points, number of points = " << integrationSamples.size() << ".\n";
@@ -125,7 +133,6 @@ class LibSrfClass
             Integration,
             Rendering
         };
-
 
         LibSrfClass( RealType queryGridSizes = 0.1 ) :
             queryGridSizes( queryGridSizes ),
@@ -158,8 +165,6 @@ class LibSrfClass
             curves.insert( curves.end(), holes.begin(), holes.end() );
             std::cerr << LOG_TAG "Built query structure.\n";
             query = Curve2DQueriesClass( curves, queryGridSizes );
-            srf = SurfaceClass( query, maxQuadTreeDepth, boundaryBlendingRadius );
-            std::cerr << LOG_TAG "Built surface.\n";
             buildMesh();
             std::cerr << LOG_TAG "Built mesh.\n";
         }
@@ -168,14 +173,14 @@ class LibSrfClass
             anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
             QuadratureUnitsClass units( integrationMesh );
-            IntegratorClass integrator( units, srf, energy );
+            SurfaceClass srf( units.getFlatPoints() );
+            IntegratorClass integrator( units, energy );
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
             for ( std::size_t i = renderingMesh.boundaryCutoff; i < renderingMesh.vertices.size(); ++i )
-                renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).value;
+                renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
 
             std::cerr << LOG_TAG "Annealed surface.\n";
-            srf.printStates();
             return { ret.integrals, ret.accepeted, ret.rejected };
         }
 
@@ -207,8 +212,6 @@ class LibSrfClass
                               ( renderingMesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
                 drawTriangle( tri, img.getView(), strokeColour );
             }
-            if ( drawQuadTree )
-                srf.render( img.getView(), finalTransform );
             std::ofstream output( file );
             output << img;
         }
@@ -455,13 +458,4 @@ PYBIND11_MODULE( libSrf, m ) {
     m.def("MatTranslate", &MatTranslate);
     m.def("MatTranspose", &MatTranspose);
     m.def( "RGB", &ColorStruct::RGB );
-    py::class_<SurfaceClass>(m, "SurfaceClass" )
-        .def( py::init<>() )
-        .def( "__call__", []( SurfaceClass &self, RealType x, RealType y ) {
-                auto res = self( Point2DType( x, y ) );
-                return py::make_tuple(
-                        res.value,
-                        py::make_tuple( res.gradient.x, res.gradient.y )
-                    );
-        });
 }

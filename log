@@ -1,0 +1,511 @@
+commit 2c3d9de757f834dcf86b33cb902075a9fa053481
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sat Dec 5 20:59:39 2026 -0800
+
+    point_bvh:
+    -- Implement the point BVH.
+
+commit 5a4c240297f9aafa1bd7860434a6f7d9c5815a07
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sat Dec 5 20:46:53 2026 -0800
+
+    point_bvh:
+    -- Unify shared bvh definitions.
+    -- Write header for the point BVH.
+    -- Move common AABB functionality into geom.h.
+    -- Prevent false-sharing in the threadpool.
+
+commit e310db7fe86245c21d10dc85b31202d7c49dc5dd
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sat Dec 5 19:30:04 2026 -0800
+
+    better_locality:
+    -- Implement better cache locality using the quadratureUnits class.
+    -- Incorporate quadratureUnits into the bvh.
+    -- Adapt the integration API to how the bvh operates now.
+    -- Rename bvh.h and bvh.cpp to triBvh.h and triBvh.cpp.
+
+commit d636fb94ba9029e47a90efa101deedc9e8362a2e
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Dec 3 08:02:04 2026 -0800
+
+    thread_pool:
+    -- Implement integration thread pool.
+    -- Fix Python script to account for different samplers!
+
+commit 5cc838c79caf9b3d52e5b87d69283707102df2c4
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Dec 3 04:38:52 2026 -0800
+
+    rendering_optimization:
+    -- Implement two sampling configs, one for rendering and one for
+    integration. That way we can generate high quality renders while keeping
+    integration fairly cheap.
+    -- Make the integrator stricter in terms of which triangles are queried.
+
+commit d310e3d6cbcad313b5450594a4ae5e0224212777
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 05:36:31 2026 -0800
+
+    clean_up:
+    -- Fix sampling bug by adding boundary points to the hash-set. This
+    required decleraing the sampler as a friend to the curve query, but
+    pretty much all samplers do that anyway!
+
+commit f17eaa9c3edabc6abee042d6f62945bcf5c93370
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 05:30:13 2026 -0800
+
+    clean_up:
+    -- Fix initializer in Python script since an argument was taken out.
+
+commit e4702727c0e6c3fee0f2481e4dc04fadc808c52e
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 05:29:39 2026 -0800
+
+    clean_up:
+    -- Remove pointless argument in curve query class.
+    -- Stop exposing srf to Python.
+
+commit 758410edf16096281d5461bc967aa9f68d6c21ed
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 05:27:03 2026 -0800
+
+    clean_up:
+    -- Remove curve subdivision algorihtm, it's kinda useless.
+    -- Fix bug in adaptive sampler, use distance to boundary instead of "is
+    inside" test.
+
+commit d5c45307da4afe6e315a9d343ad480c3c7e6c691
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 05:18:20 2026 -0800
+
+    integrator:
+    -- Fix stupid typo in integrator.
+
+commit 9aee3a4cc0519a493b6e6a64d7120d4ace576293
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 04:47:14 2026 -0800
+
+    master:
+    -- Update readme.
+
+commit bc89c39e141b3e1e4310b39937bdbb4fd35f7f66
+Merge: 09870e2 c59b34e
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 04:46:30 2026 -0800
+
+    Merge branch 'integrator'
+
+commit c59b34ef907f0dfdcbfec6af2fdc399609da3095
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 04:46:02 2026 -0800
+
+    integrator:
+    -- Add support for arbitrary energies.
+    -- Allow the Python API to pass energies to the anneal function.
+
+commit 09870e28c02600572e2212bf1e7172c4a33ff535
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 02:33:10 2026 -0800
+
+    master:
+    -- Update README.md.
+
+commit 92c7bfafa467578098e7d139ca64de58a09bb6a8
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 02:32:07 2026 -0800
+
+    master:
+    -- Update README.md
+
+commit 352cc04e2c3546cc42d3b1e8c63026b237d3eefb
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Dec 1 02:29:00 2026 -0800
+
+    integrator:
+    -- Implement triangle quadrature integration for exact numerical
+    integration on the domain.
+    -- Implement a BVH to accelerate integration.
+    -- Fix lots of bugs in surface representation/annealing and make
+        annealing stable, making it produce results that make sense.
+
+commit e4900b7c0a34445ce890c185d5f79407841bb274
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 30 10:10:37 2026 -0800
+
+    integrator:
+    -- Implement triangle quadrature integration.
+    -- Make APIs use the triangle quadrature integrator.
+
+commit afeff5c619068ac243ba064fdb4e85fe15ff8654
+Merge: e5f119b 416aabb
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 30 05:46:16 2026 -0800
+
+    Merge branch 'annealing'
+
+commit 416aabb7d9a647ed4175ffab4d6cb6769f125c27
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 30 05:45:27 2026 -0800
+
+    annealing: This commit is only to mark progress, the optimizer is very
+    unstable and isn't giving desirable results most of the time.
+    
+    -- Fix some bugs in integral calculation.
+    -- Add some debugging functionality.
+    -- Make annealing somewhat stable.
+
+commit e5f119bbdd2a54030cbd7152668c94d705d07e6d
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 11:53:55 2026 -0800
+
+    master:
+    -- update readme.
+
+commit d50469fd355d8d831ad28e4fb6291bd782735b91
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 11:52:24 2026 -0800
+
+    annealing:
+    - Fix a bunch of bugs in surface.cpp, stuff that's got to do with
+      influencer networks and recomputing them.
+    - Put INFLUENCE_RADIUS in defs.h.
+    - Get simulated annealing to FINALLY work and give okay/reasonable
+      results.
+
+commit f307482df57abd25c93c33d2651ed98398e2436b
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 07:21:39 2026 -0800
+
+    annealing:
+    -- Fully implement simulated annealing.
+    -- Fix bug in recomputing influence network for a given node, where the
+        influencee list wasn't being cleared.
+
+commit d3f02eff1980801290caec38c8de7df628656eec
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 05:58:59 2026 -0800
+
+    annealing:
+    -- Initialize QuadTree node states to zero.
+    -- Add non-const iterator for the surface class.
+
+commit 958a8b28a05c33a8cf150692fb15c77ed557c5b8
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 05:31:57 2026 -0800
+
+    random:
+    -- Fix off by one in the uniform integer sampler.
+
+commit af29ebddd1c5be6b3fdc355e361a2dfeb0b0672e
+Merge: 6fddcad b846d6e
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 05:25:25 2026 -0800
+
+    Merge branch 'influence_network_refinement'
+
+commit b846d6e26736f052f22184cba001db33586b9c28
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 05:24:49 2026 -0800
+
+    influence_network_refinement:
+    - Add a function to randomly pick a quadTree node.
+    - Add a function for recomputing the influence network for a specific
+      node.
+
+commit 6fddcad1706b211bf8e1b06a49d3cf92637b2a5b
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 05:14:56 2026 -0800
+
+    random:
+    -- Add uniform integer sampling.
+
+commit 2fea3f0c0c488c0b0cbc6ae41c499d3272c05c95
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 04:56:12 2026 -0800
+
+    influence_network_refinement:
+    - Refine influence network code by adding an "influencee" field.
+    - Refine data structure choice.
+
+commit 4af3dc3f3803db9b15895d3651fdf56e49d902fa
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 04:14:32 2026 -0800
+
+    master:
+    - Update goals.
+
+commit 997ca77eb30731caa08003143df825dbbd0d10df
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 04:09:45 2026 -0800
+
+    master:
+    - Slight rewording in readme.md.
+
+commit b02e0e9559d1f05ae99a8b6255ae13023e9bc7b4
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 03:59:22 2026 -0800
+
+    leaf_query:
+    - Implement surface leaf query function.
+
+commit 2264b048efe6469adaf9794ed4825a65b4cd5783
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 03:34:43 2026 -0800
+
+    random:
+    - Implement central file for pRNG.
+    - Implement annulus sampler.
+    - Implement unit interval sampler.
+    - Implement unit circle sampler.
+    - Implement unit square sampler.
+
+commit bba761f3530102aee11ef7e04847e93639005d02
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 03:24:31 2026 -0800
+
+    master:
+    - Fix typo in Python API name( MatZereo -> MatZero ).
+    - Expose MatInvertRotation to Python.
+
+commit b2cd5357230575f5489316850cb8ff8477600917
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 02:33:28 2026 -0800
+
+    master:
+    - Remove junk and add it as an entry in .gitignore.
+
+commit 31c263fe9a976fb0a45a7d6a11736c2aa866fb37
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 02:32:48 2026 -0800
+
+    master:
+    -- Allow python API to change the boundary blending radius.
+
+commit 2d58a548304fb4668dfb31e76cd33e78caca56e3
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 01:43:24 2026 -0800
+
+    rebalance_quad_tree:
+    - Implement De Berg's QuadTree balancing algorithm.
+
+commit 2ba783e1644037888ec212719b83fa716965d449
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 29 00:21:28 2026 -0800
+
+    quad_tree_sampling:
+    - Implement uniform quad tree sampling.
+    - Fix bugs in samplers.
+    - Fix( or isolate ) bug in curve subdivision.
+    - Fix surface sampling bug where circle of influence wasn't behaving
+      correctly.
+    - Expose "exact curve queries" mode in makefile.
+    - Expose sampling APIs to Python.
+    - Expose surface depth to Python.
+
+commit 0675e0563f95e669df7a5050084b9d011d13300c
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sat Nov 28 18:55:16 2026 -0800
+
+    bug_fixes_and_improvements:
+    - Make the curve query own subdivided curves for finer control of
+      queries.
+    - Untie the dependency between the gridWidth/gridHeight in the query
+      class and the sampler types. I don't know why they were dependant,
+      they're compeltely unrelated.
+    - Implement AABB and line segment intersection.
+    - Implement AABB and polyline intersection.
+    - Make the quad tree refine depending on intersecitons.
+    - Prune out quad trees that aren't fully contained in the domain.
+
+commit 8177ab6d01d90139dd1a7c5634fbc11e3145a585
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:42:16 2026 -0800
+
+    python_bindings:
+    - Stabilize the changes in srf.py
+
+commit 727648255146d491e90b3845623889ef52434bed
+Merge: 9a2b3fe e953b4c
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:42:04 2026 -0800
+
+    Merge branch 'master' into python_bindings
+
+commit 9a2b3fe616b4ba4cdc5a52539743158af27446a7
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:41:03 2026 -0800
+
+    python_bindings:
+    - Write a caster type for Point2DType.
+    - Fix the point in hole input param.
+
+commit e953b4c2c2054d7376504cd50b0316b6a07c0f22
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:35:06 2026 -0800
+
+    master:
+    - Remove the janky bash script and fully rely on Python.
+
+commit ed46c4fa3192fb26259e717e2051c61f85ed3e62
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:32:09 2026 -0800
+
+    python_bindings:
+    - Fully reproduce main in Python.
+
+commit e8924b83eda50a48e02bcee09d73c82c1b508690
+Merge: fe38290 c16e8c2
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:26:02 2026 -0800
+
+    Merge branch 'master' into python_bindings
+
+commit fe38290e285d13cde1e960dc2debfccd0f4f4071
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Fri Nov 27 00:25:07 2026 -0800
+
+    python_bindings:
+    - Add more Python bindings and reproduce the old main.cpp in python.
+
+commit 120a7af51f5ff6bcf9620e100342624a7cd18583
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Nov 26 22:35:13 2026 -0800
+
+    python_bindings:
+    - Add basic Python bindings.
+    - Fix triangle makefile so that it uses Position Independant Code.
+
+commit c16e8c27ab598111c04183f60273a42eab123e55
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Nov 26 06:42:32 2026 -0800
+
+    diffrential_geometry_features:
+    - Fix dumb bug in matrix transpose.
+    - Implement lighting model where the light position is fixed.
+
+commit 19bc998fa05fb0320ee7900c8b778339e5499ed3
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Nov 26 05:41:39 2026 -0800
+
+    diffrential_geometry_features:
+    - Fix bug when evaluating the gradient of the QuadTree, previously it
+      was accidently getting truncated. Now everything accumulates
+      correctly.
+    - Fix gradient for the projection field, previously we divided by
+      distance squared, it should be distance.
+    - Implement vector3D dot product and length.
+    - Implement a basic diffuse lighting model to debug normals.
+
+commit 96bd564805e3f65647c83f65894eb91029614657
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Nov 26 04:21:41 2026 -0800
+
+    diffrential_geometry_features:
+    - Implement gradients for distance fields.
+    - Implement gradients for the projection function.
+    - Implement 2D Gaussian gradient, and 1D gaussian derivative.
+    - Implement feature to allow evaluating both values and gradients for
+      surfaces and quad trees.
+    - Add compiler flag that makes field evaluation exact without bilineaer
+      interpolation.
+
+commit 12c97c237d98e184d09a6f5d4255161cdc47b57a
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Thu Nov 26 02:13:10 2026 -0800
+
+    quadtree_circ_of_influence:
+    * Implement the circle of influence logic for the quad tree.
+    * Change the code to sample a smooth surface.
+
+commit 514dd33c1856cf21bf3d06a2ddbddd2ad2ed475a
+Merge: 8c7b256 39da92a
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Wed Nov 25 18:27:59 2026 -0800
+
+    Merge branch 'quad_tree_surface'
+
+commit 39da92a0e3484b380eaccabaa96327349a1aa859
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Wed Nov 25 18:22:19 2026 -0800
+
+    quad_tree_circle_lookup:
+    - Use tagged structs to enforce type distinction between vectors and
+      points.
+    - Implement AABB intersection.
+    - Implement circle struct, and an AABB compute function for it.
+    - Implement a quad struct, and a render quad variant for rendering.
+    - Refactor parts of codebase that used vector and point wrong.
+
+commit a1c5f6fbf3efccb91ccefde235670381d2976c72
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Tue Nov 24 06:54:17 2026 -0800
+
+    quad_tree_surface:
+    * Implement basic quad tree surface implementation.
+    * Implement naive eval function for the surface.
+    * Implement quad tree rendering.
+    * Modify the run script so that it has infinite stack memory.
+    * Add some useful AABB functions.
+    * Change the demo boundary curve in main.cpp.
+
+commit 8c7b2562310bc5bdd56abd327f2a4d3eac4db08c
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 23 04:53:54 2026 -0800
+
+    readme:
+    * Write basic readme file.
+
+commit 11050a5eca0d9cf4fc6acba58a18d46aa29c03a5
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 23 04:47:45 2026 -0800
+
+    master:
+    * Minor cleanup in main.cpp
+
+commit 65e94afecb06613c6b04724e424b04b8c80c6ff6
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 23 04:36:44 2026 -0800
+
+    add_sampler_header:
+    * Write header in sampler.h
+
+commit 56d0df07d66ff77dbd48023d114b15e570464a52
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Mon Nov 23 04:35:00 2026 -0800
+
+    mesh_rename:
+    * Rename the surface file and struct to mesh.
+
+commit 7303bff80d0f0c18dabafe68bca1744a49e6d5d8
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 22 00:35:18 2026 -0800
+
+    master:
+    * Remove minor junk.
+
+commit 2ed76126d123cf5e0a9c788171600e470a645216
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 22 00:34:24 2026 -0800
+
+    curve_fields:
+    * Fix .gitignore.
+
+commit 7bd6007c3930fee1613a0801bc5338fec0f92549
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sun Nov 22 00:33:22 2026 -0800
+
+    curve_fields:
+    * Implement curve query structure.
+    * Add support for distance fields and projection fields.
+    * Add Bilinear interpolation.
+    * Use query structure in the sampler.
+    * Add Gaussian function in geometry.
+    * Implement "swizzling" for vector3DType.
+
+commit cd3e7dbae8bd74b3128e6597a46d1efea5a5f6ab
+Author: abed naaran <abdnarane2001@gmail.com>
+Date:   Sat Nov 21 18:36:05 2026 -0800
+
+    First commit

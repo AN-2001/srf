@@ -47,7 +47,7 @@ def convert_ppm_to_png( input_dir ):
 
 @numba.cfunc( signature )
 def energy( x, y, S, Sx, Sy ): 
-    return math.sqrt( 1 + Sx * Sx + Sy * Sy )
+    return S * S
 
 srf = libSrf.LibSrfClass( 0.005 )
 
@@ -60,7 +60,7 @@ for i in range( 32 ):
 
 srf.setBoundary( polyline )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, 2, 2 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Integration, 0.1, 40 )
 srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.1, 40  )
 
 srf.prepare( 3, 0.01 )

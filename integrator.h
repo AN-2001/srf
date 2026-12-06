@@ -31,28 +31,16 @@ class IntegratorClass
 {
     private:
         TriangleBVH bvh;
-        const SurfaceClass &surface;
         EnergyFunctionType energy;
         mutable IntegrationThreadPool< 4 > threadPool;
     public:
         IntegratorClass( QuadratureUnitsClass &units,
-                         const SurfaceClass &surface,
                          EnergyFunctionType energy )
             : bvh( units.getAABBs(), units.getCentroids() ),
-              surface( surface ),
               energy( energy ),
               threadPool( units.getMeasures(), units.getNestedPoints() )
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;
-        
-        /* Computes the difference of integrals on the surface in the given domain.  */
-        /* The way this works is we first compute the surface without the node.      */
-        /* Then we calculate the effect of the node and the proposal.                */
-        /* Adding the above two to the first computation gives us a before and after */
-        /* We can use the above two values to calculate the difference between the   */
-        /* two integrals.                                                            */
-        [[nodiscard]] RealType integrateDeltaGivenDomain( const AABB2DType &domain,
-                                                          const QuadTreeNodeStruct *node,
-                                                          const StateComponentStruct &proposal ) const;
+        [[nodiscard]] RealType integrateGivenDomain( const AABB2DType &domain ) const;
 };

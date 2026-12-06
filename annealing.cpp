@@ -16,8 +16,6 @@ enum MovesEnum {
 
 static inline Point2DType applyBoundaryConditions( const AABB2DType &domain,
                                      const Point2DType &point );
-inline void scramble( const Curve2DQueriesClass &curveQuery,
-                             SurfaceClass &surface );
 
 static inline RealType wrap(
     RealType value,
@@ -32,8 +30,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                     RealType betaStart,
                     RealType betaEnd )
 {
-    /* Near infinite temperature. */
-    scramble( curveQuery, surface );
+    surface.scramble();
 
     annealingMetrics ret = {};
 
@@ -44,34 +41,29 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
     ret.integrals.push_back( integrator.integrateEntireDomain() );
 
     RealType beta = betaStart;
-    bool recomputeInfluence;
 
     for ( std::size_t i = 0; i < n; ++i ) {
         if ( i >= burnIn ) {
             RealType t = RealType( i - burnIn ) / ( cooling - 1 );
             beta = betaStart + ( betaEnd - betaStart ) * t;
         }
-        QuadTreeNodeStruct *node;
         AABB2DType domain;
 
-        node = surface.getRandomNode();
-        domain = node -> state.domain;
+        MarkovStateComponent &sampled = surface.uniformComponentSample();
+        MarkovStateComponent proposal = sampled;
+
+        domain = sampled.domain;
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
 
-        StateComponentStruct proposal = node -> state;
-
-        CircleType prevInfluence( node -> state.mu, node -> state.sigma * INFLUENCE_RADIUS );
-
         int move = uniformIntegerSample( 2 );
-        recomputeInfluence = false;
         switch ( move )
         {
             case MOVE_MU: {
                 Vector2DType rVec = uniformUnitCircleSampler();
                 Point2DType newLocation = proposal.mu + rVec;
                 proposal.mu = applyBoundaryConditions( domain, newLocation );
-                recomputeInfluence = true;
+                proposal.updateInfluence();
                 break;
             }
             case MOVE_COEFFICIENT:
@@ -80,24 +72,30 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
             case MOVE_SIGMA:
                 proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 proposal.sigma = wrap( proposal.sigma, scaler * 0.1, scaler * 10.0 );
-                recomputeInfluence = true;
+                proposal.updateInfluence();
                 break;
         }
 
-        CircleType newInfluence( proposal.mu, proposal.sigma * INFLUENCE_RADIUS );
-        AABB2DType integrationRegon = AABB2DUnion( computeAABB( prevInfluence ), computeAABB( newInfluence ) );
-        RealType delta = integrator.integrateDeltaGivenDomain( integrationRegon, node, proposal );
+        auto prevInfluence = sampled.influence;
+        auto proposedInfluence = proposal.influence;
+        auto region = AABB2DUnion( prevInfluence, proposedInfluence );
+        RealType prevIntegral = integrator.integrateGivenDomain( region );
+
+        surface.propose( sampled, proposal );
+
+        RealType newIntegral = integrator.integrateGivenDomain( region );
+
+        RealType delta = prevIntegral - newIntegral;
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);
 
         if ( accept ) {
+            surface.commit();
             ret.integrals.push_back( ret.integrals.back() + delta );
             ret.accepeted[ move ]++;
-            node -> state = proposal;
-            if ( recomputeInfluence )
-                surface.recomputeInfluence( node );
         } else {
+            surface.discard();
             ret.rejected[ move ]++;
         }
 
@@ -107,23 +105,6 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
     }
 
     return ret;
-}
-
-void scramble( const Curve2DQueriesClass &curveQuery,
-               SurfaceClass &surface )
-{
-    for ( auto &n : surface )
-    {
-        AABB2DType &domain = n -> state.domain;
-        Vector2DType rv = uniformUnitSquareSampler();
-        Point2DType loc( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * rv.x,
-                domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * rv.y );
-
-        n -> state.coefficient = uniformUnitIntervalSampler();
-        n -> state.mu = loc;
-                        
-    }
-    surface.recomputeInfluenceNetwork();
 }
 
 Point2DType applyBoundaryConditions( const AABB2DType &domain,

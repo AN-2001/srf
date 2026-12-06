@@ -56,7 +56,7 @@ class IntegrationThreadPool
     std::size_t completedWorkers;
 
     const std::vector< int > *work;
-    const std::function< RealType( RealType, RealType ) > *workFunction;
+    const std::function< RealType( RealType, RealType, RealType, RealType, RealType ) > *workFunction;
 
     std::span< RealType > measures;
     QuadratureUnitsClass::NestedPointView points;
@@ -65,12 +65,12 @@ class IntegrationThreadPool
 
         RealType integrateTriangle(
             int idx,
-            const std::function< RealType( RealType, RealType )> &function )
+            const std::function< RealType( RealType, RealType, RealType, RealType, RealType )> &function )
         {
             RealType result = 0.0;
             for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i )  {
                 auto point = points[ idx, i ];
-                result += point.w * function( point.x, point.y );
+                result += point.w * function( point.x, point.y, point.S, point.Sx, point.Sy );
             }
 
             return measures[ idx ] * result;
@@ -149,7 +149,7 @@ class IntegrationThreadPool
         }
         
         RealType postWork( const std::vector< int > *work,
-                           const std::function< RealType(RealType, RealType) > *workFunction )
+                           const std::function< RealType(RealType, RealType, RealType, RealType, RealType) > *workFunction )
         {
             /* The idea here is to set the work array, and then update the cv. */
             /* This would wake up the workers and they perform the integration.*/
