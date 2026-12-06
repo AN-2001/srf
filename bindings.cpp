@@ -172,7 +172,7 @@ class LibSrfClass
             IntegratorClass integrator( units, energy );
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
-            for ( std::size_t i = renderingMesh.boundaryCutoff; i < renderingMesh.vertices.size(); ++i )
+            for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
 
             std::cerr << LOG_TAG "Annealed surface.\n";
@@ -425,7 +425,8 @@ PYBIND11_MODULE( libSrf, m ) {
             py::arg( "cooling" ) = 1'000'000,
             py::arg( "betaStart" ) = 1,
             py::arg( "betaEnd" ) = 2000,
-            "Anneal the surface to minimize surface area"
+            "Anneal the surface to minimize surface area",
+            py::call_guard<py::gil_scoped_release>() /* Release the GIL while annealing! */
         )
         .def( 
             "setAdaptiveSampling",

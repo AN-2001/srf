@@ -143,6 +143,15 @@ MeshStruct meshBuild( const Polyline2DType &boundary,
         });
     }
 
+    for ( int i = 0; i < out.numberofsegments; ++i ) {
+        int a = out.segmentlist[ 2 * i ];
+        int b = out.segmentlist[ 2 * i + 1 ];
+        mesh.boundary.push_back( {
+            static_cast< std::size_t >( indexMap[ a ] ),
+            static_cast< std::size_t >( indexMap[ b ] )
+        });
+    }
+
     trifree(out.pointlist);
     trifree(out.pointmarkerlist);
     trifree(out.trianglelist);

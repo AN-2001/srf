@@ -18,10 +18,14 @@
 
 static constexpr int QUADRATURE_POINTS_PER_UNIT = 7;
 
+enum class QuadratureUnitType {
+    TRIANGLE,
+    LINE
+};
+
 struct QuadraturePointStruct {
     RealType x, y, w, S, Sx, Sy, constraint;
 };
-
 
 class QuadratureUnitsClass {
     public:
@@ -33,6 +37,7 @@ class QuadratureUnitsClass {
         std::vector< RealType > measures;
         std::vector< QuadraturePointStruct > points;
         NestedPointView nestedPoints;
+        std::vector< QuadratureUnitType > types;
 
     public:
 
@@ -65,5 +70,10 @@ class QuadratureUnitsClass {
         inline std::span< RealType > getMeasures()
         {
             return { measures.data(), measures.size() };
+        }
+
+        inline std::span< QuadratureUnitType > getTypes()
+        {
+            return { types.data(), types.size() };
         }
 };

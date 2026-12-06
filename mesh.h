@@ -20,6 +20,7 @@ struct MeshStruct {
     std::vector< Point3DType > vertices; /* List of vertices. */
     std::size_t boundaryCutoff; /* everything < than this is on the boundary. */
     std::vector< std::array< std::size_t, 3 > > triangles; /* List of triangles, each triangle is 3 indices to 3 vertices ccw. */
+    std::vector< std::array< std::size_t, 2 > > boundary; /* List of boundary edges, each edge is 2 indices to 2 vertices. */
 };
 
 /* Builds a mesh from a given boundary and point cloud.                          */

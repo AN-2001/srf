@@ -78,8 +78,17 @@ class SurfaceClass {
             points( points ),
             bvh( points )
         {
-            for ( const auto &node : quadTree )
+            for ( const auto &node : quadTree ) {
                 states.push_back( { .domain = node -> domain } );
+
+                /* Small epsilon correction to handle some numerical issues. */
+                states.back().domain[ 0 ].x -= EPS;
+                states.back().domain[ 0 ].y -= EPS;
+
+                states.back().domain[ 1 ].x += EPS;
+                states.back().domain[ 1 ].y += EPS;
+
+            }
         }
 
         inline SurfaceEvalStruct operator()( Point2DType p )

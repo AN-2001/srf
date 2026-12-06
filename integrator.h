@@ -38,7 +38,7 @@ class IntegratorClass
                          EnergyFunctionType energy )
             : bvh( units.getAABBs(), units.getCentroids() ),
               energy( energy ),
-              threadPool( units.getMeasures(), units.getNestedPoints() )
+              threadPool( units.getMeasures(), units.getNestedPoints(), units.getTypes() )
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;

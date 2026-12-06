@@ -56,7 +56,7 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
 
-        int move = uniformIntegerSample( 2 );
+        int move = uniformIntegerSample( 3 );
         switch ( move )
         {
             case MOVE_MU: {

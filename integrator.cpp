@@ -10,11 +10,17 @@ RealType IntegratorClass::integrateEntireDomain() const
 {
     std::vector< int > work = bvh.getAll();
     std::function< RealType( RealType, RealType, RealType, RealType, RealType ) >
-        workFunction = [&]( RealType x, RealType y,
+        triFunction = [&]( RealType x, RealType y,
                             RealType S, RealType Sx, RealType Sy ) -> RealType {
                     return energy( x, y, S, Sx, Sy );
                 };
-    return threadPool.postWork( &work, &workFunction );
+    std::function< RealType( RealType, RealType, RealType, RealType ) >
+        lineFunction = [&]( RealType x, RealType y,
+                            RealType S, RealType constraint ) -> RealType {
+                    RealType delta = S - constraint;
+                    return delta * delta;
+                };
+    return threadPool.postWork( &work, &triFunction, &lineFunction );
 }
 
 RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
@@ -23,7 +29,7 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
 {
     std::vector< int > work = bvh.query( domain );
     std::function< RealType( RealType, RealType, RealType, RealType, RealType ) >
-        workFunction = [&]( RealType x, RealType y,
+        triFunction = [&]( RealType x, RealType y,
                             RealType S, RealType Sx, RealType Sy ) -> RealType {
                     const auto &eval0 = curr( Point2DType( x, y ) );
                     const auto &eval1 = proposed( Point2DType( x, y ) );
@@ -35,5 +41,17 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
                     return energy( x, y, proposedS, proposedSx, proposedSy ) - 
                            energy( x, y, S, Sx, Sy );
                 };
-    return threadPool.postWork( &work, &workFunction );
+    std::function< RealType( RealType, RealType, RealType, RealType ) >
+        lineFunction = [&]( RealType x, RealType y,
+                            RealType S, RealType constraint ) -> RealType {
+                    const auto &eval0 = curr( Point2DType( x, y ) );
+                    const auto &eval1 = proposed( Point2DType( x, y ) );
+
+                    RealType proposedS = S - eval0.val + eval1.val;
+
+                    RealType delta0 = S - constraint;
+                    RealType delta1 = proposedS - constraint;
+                    return delta1 * delta1 - delta0 * delta0;
+                };
+    return threadPool.postWork( &work, &triFunction, &lineFunction );
 }
