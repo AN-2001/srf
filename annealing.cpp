@@ -76,8 +76,8 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
                 break;
         }
 
-        auto prevInfluence = sampled.influence;
-        auto proposedInfluence = proposal.influence;
+        auto prevInfluence = computeAABB( sampled.influence );
+        auto proposedInfluence = computeAABB( proposal.influence );
         auto region = AABB2DUnion( prevInfluence, proposedInfluence );
         RealType prevIntegral = integrator.integrateGivenDomain( region );
 

@@ -43,17 +43,17 @@ struct MarkovStateComponent {
     RealType coefficient;
     Point2DType mu;
     RealType sigma;
-    AABB2DType influence;
+    CircleType influence;
 
     void updateInfluence()
     {
-        this -> influence = computeAABB( CircleType( this -> mu, this -> sigma * INFLUENCE_RADIUS ) );
+        this -> influence = CircleType( this -> mu, this -> sigma * INFLUENCE_RADIUS );
     }
 
     inline SurfaceEvalStruct operator()( Point2DType p ) const
     {
         SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 } };
-        if ( !AABB2DPointInside( influence, p ) )
+        if ( !Point2DInCircle( p, influence ) )
             return ret;
         ret.val = coefficient * computeGaussian( p, mu, sigma );
         ret.grad = coefficient * computeGaussianGrad( p, mu, sigma );
@@ -92,7 +92,7 @@ class SurfaceClass {
 
     public:
         SurfaceClass( std::span< QuadraturePointStruct > points ) :
-            states( 1024 ),
+            states( 16 ),
             points( points ),
             bvh( points )
         {}
@@ -134,4 +134,10 @@ class SurfaceClass {
 
         /* This shouldn't be called often, it's the initial global evaluation ot initialize the cache inside the integration points. */
         void flush();
+
+        void printStates()
+        {
+            for ( auto &state : states )
+                std::fprintf( stderr, "state: c = %f, mu = ( %f, %f ), sigma = %f\n", state.coefficient, state.mu.x, state.mu.y, state.sigma );
+        }
 };

@@ -7,7 +7,7 @@ void SurfaceClass::propose( MarkovStateComponent &component,
     transactionLog.push( { .type = SurfaceClass::HistoryStruct::stateChange,
                             .ptr = &component,
                             .prevValue = component } );
-    AABB2DType combined = AABB2DUnion( component.influence, proposal.influence );
+    AABB2DType combined = AABB2DUnion( computeAABB( component.influence ), computeAABB( proposal.influence ) );
     auto indices = bvh.query( combined );
     for ( auto index : indices )
     {

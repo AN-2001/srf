@@ -181,6 +181,8 @@ class LibSrfClass
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
 
             std::cerr << LOG_TAG "Annealed surface.\n";
+            srf.printStates();
+
             return { ret.integrals, ret.accepeted, ret.rejected };
         }
 
