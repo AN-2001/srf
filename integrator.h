@@ -42,5 +42,7 @@ class IntegratorClass
         {}
 
         [[nodiscard]] RealType integrateEntireDomain() const;
-        [[nodiscard]] RealType integrateGivenDomain( const AABB2DType &domain ) const;
+        [[nodiscard]] RealType integrateDeltaGivenDomain( const AABB2DType &domain,
+                                            const MarkovStateComponent &curr,
+                                            const MarkovStateComponent &proposed ) const;
 };

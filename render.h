@@ -19,7 +19,7 @@
 #include <generator>
 #include <mdspan>
 
-static constexpr RealType Z_OFFSET = 5e-1;
+static constexpr RealType Z_OFFSET = 1;
 
 struct RenderTriangleStruct {
     std::array< Point3DType, 3 > vertices;

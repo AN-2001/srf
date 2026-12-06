@@ -79,23 +79,17 @@ annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
         auto prevInfluence = computeAABB( sampled.influence );
         auto proposedInfluence = computeAABB( proposal.influence );
         auto region = AABB2DUnion( prevInfluence, proposedInfluence );
-        RealType prevIntegral = integrator.integrateGivenDomain( region );
 
-        surface.propose( sampled, proposal );
-
-        RealType newIntegral = integrator.integrateGivenDomain( region );
-
-        RealType delta = newIntegral - prevIntegral;
+        RealType delta = integrator.integrateDeltaGivenDomain( region, sampled, proposal );
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);
 
         if ( accept ) {
-            surface.commit();
+            surface.commit( sampled, proposal );
             ret.integrals.push_back( ret.integrals.back() + delta );
             ret.accepeted[ move ]++;
         } else {
-            surface.discard();
             ret.rejected[ move ]++;
         }
 

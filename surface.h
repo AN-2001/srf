@@ -29,7 +29,7 @@
 #include "quadratureUnits.h"
 #include "pointBvh.h"
 #include "random.h"
-#include <stack>
+#include <cstdio>
 
 struct SurfaceEvalStruct {
     RealType val;
@@ -67,28 +67,9 @@ static_assert(std::is_trivially_copy_constructible_v<MarkovStateComponent>);
 static_assert(std::is_trivially_destructible_v<MarkovStateComponent>);
 
 class SurfaceClass {
-    struct HistoryStruct {
-        enum {
-            stateChange,
-            pointChange,
-        } type;
-
-        union {
-            struct {
-                int pointIndex;
-                RealType S, Sx, Sy;
-            };
-            struct {
-                MarkovStateComponent *ptr;
-                MarkovStateComponent prevValue;
-            };
-        };
-    };
-
     std::vector< MarkovStateComponent > states;
     std::span< QuadraturePointStruct > points;
     PointBVH bvh;
-    std::stack< HistoryStruct > transactionLog;
 
     public:
         SurfaceClass( std::span< QuadraturePointStruct > points ) :
@@ -127,10 +108,8 @@ class SurfaceClass {
             flush();
         }
 
-        void propose( MarkovStateComponent &component, MarkovStateComponent proposal );
-
-        void commit();
-        void discard();
+        /* Commit a proposal! */
+        void commit( MarkovStateComponent &component, MarkovStateComponent proposal );
 
         /* This shouldn't be called often, it's the initial global evaluation ot initialize the cache inside the integration points. */
         void flush();
