@@ -18,6 +18,7 @@
 #include "sampler.h"
 #include "surface.h"
 #include "render.h"
+#include "quadTree.h"
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -34,6 +35,7 @@ class LibSrfClass
     std::vector< Polyline3DType > holes;
     std::vector< Point2DType > pointsInHoles;
     Curve2DQueriesClass query;
+    QuadTree quadTree;
     MeshStruct integrationMesh, renderingMesh;
     RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
@@ -74,15 +76,11 @@ class LibSrfClass
                             integrationSamplingConfig.uniformConfig.gridSize );
                     break;
                 case SamplingConfig::ADAPTIVE:
-                    std::fprintf( stderr, "ADAPTIVE SAMPLING IS CURRENTLY UNSUPPRTED, EXITING\n" );
-                    std::exit( 1 );
+                    integrationSamples = quadTreeSampling( query,
+                            quadTree,
+                            integrationSamplingConfig.adaptiveConfig.rowsPerNode,
+                            integrationSamplingConfig.adaptiveConfig.colsPerNode );
                     break;
-                // case SamplingConfig::ADAPTIVE:
-                //     integrationSamples = quadTreeSampling( query,
-                //             srf,
-                //             integrationSamplingConfig.adaptiveConfig.rowsPerNode,
-                //             integrationSamplingConfig.adaptiveConfig.colsPerNode );
-                //     break;
             }
 
 
@@ -97,15 +95,11 @@ class LibSrfClass
                             renderingSamplingConfig.uniformConfig.gridSize );
                     break;
                 case SamplingConfig::ADAPTIVE:
-                    std::fprintf( stderr, "ADAPTIVE SAMPLING IS CURRENTLY UNSUPPRTED, EXITING\n" );
-                    std::exit( 1 );
+                    renderingSamples = quadTreeSampling( query,
+                            quadTree,
+                            renderingSamplingConfig.adaptiveConfig.rowsPerNode,
+                            renderingSamplingConfig.adaptiveConfig.colsPerNode );
                     break;
-                // case SamplingConfig::ADAPTIVE:
-                //     renderingSamples = quadTreeSampling( query,
-                //             srf,
-                //             renderingSamplingConfig.adaptiveConfig.rowsPerNode,
-                //             renderingSamplingConfig.adaptiveConfig.colsPerNode );
-                //     break;
             }
 
             std::cerr << LOG_TAG "Sampled integration points, number of points = " << integrationSamples.size() << ".\n";
@@ -158,13 +152,14 @@ class LibSrfClass
             pointsInHoles.push_back( pointInHole );
         }
 
-        void prepare( int maxQuadTreeDepth, RealType boundaryBlendingRadius )
+        void prepare( int maxQuadTreeDepth )
         {
             std::vector< Polyline3DType > curves;
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
             std::cerr << LOG_TAG "Built query structure.\n";
             query = Curve2DQueriesClass( curves, queryGridSizes );
+            quadTree = QuadTree( query, maxQuadTreeDepth );
             buildMesh();
             std::cerr << LOG_TAG "Built mesh.\n";
         }
@@ -173,7 +168,7 @@ class LibSrfClass
             anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
         {
             QuadratureUnitsClass units( integrationMesh );
-            SurfaceClass srf( units.getFlatPoints() );
+            SurfaceClass srf( units.getFlatPoints(), quadTree );
             IntegratorClass integrator( units, energy );
             auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
@@ -214,6 +209,8 @@ class LibSrfClass
                               ( renderingMesh.vertices[ t3 ].z - AABB[ 0 ].z ) / ( AABB[ 1 ].z - AABB[ 0 ].z ) } };
                 drawTriangle( tri, img.getView(), strokeColour );
             }
+            if ( drawQuadTree )
+                quadTree.render( img.getView(), finalTransform );
             std::ofstream output( file );
             output << img;
         }
@@ -367,7 +364,6 @@ PYBIND11_MODULE( libSrf, m ) {
             "prepare",
             &LibSrfClass::prepare,
             py::arg( "maxQuadTreeDepth" ),
-            py::arg( "boundaryBlendingRadius" ),
             "Prepare the underlying systems to be able to work with the surface."
         )
         .def(

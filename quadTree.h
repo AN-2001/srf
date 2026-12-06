@@ -29,8 +29,7 @@ struct QuadTreeNodeStruct {
     QuadTreeListIter leafListIter;
 };
 
-struct QuadTree {
-    private:
+class QuadTree {
         Curve2DQueriesClass curveQuery;
         QuadTreeNodeStruct *treeRoot;
         std::vector< QuadTreeNodeStruct * > nodeVector;
@@ -55,8 +54,8 @@ struct QuadTree {
         buildDownToDepth( maxDepth );
     }
 
-        QuadTree( const SurfaceClass &other ) = delete;
-        QuadTree &operator=( const SurfaceClass &other ) = delete;
+        QuadTree( const QuadTree &other ) = delete;
+        QuadTree &operator=( const QuadTree &other ) = delete;
 
         QuadTree( QuadTree &&other ) :
             curveQuery( std::move( other.curveQuery ) ),

@@ -30,6 +30,7 @@
 #include "pointBvh.h"
 #include "random.h"
 #include <cstdio>
+#include "quadTree.h"
 
 struct SurfaceEvalStruct {
     RealType val;
@@ -72,11 +73,14 @@ class SurfaceClass {
     PointBVH bvh;
 
     public:
-        SurfaceClass( std::span< QuadraturePointStruct > points ) :
-            states( 16 ),
+        SurfaceClass( std::span< QuadraturePointStruct > points,
+                      const QuadTree &quadTree ) :
             points( points ),
             bvh( points )
-        {}
+        {
+            for ( const auto &node : quadTree )
+                states.push_back( { .domain = node -> domain } );
+        }
 
         inline SurfaceEvalStruct operator()( Point2DType p )
         {
@@ -99,10 +103,13 @@ class SurfaceClass {
             for ( auto &state : states )
             {
                 auto vec = uniformUnitSquareSampler();
-                state.domain = AABB2DType{ { { 0.0, 0.0 }, { 1.0, 1.0 } } };
+                RealType area = ( state.domain[ 1 ].x - state.domain[ 0 ].x ) * 
+                                ( state.domain[ 1 ].y - state.domain[ 0 ].y );
                 state.coefficient = ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
-                state.sigma = uniformUnitIntervalSampler() * 2.0 + 1.0;
-                state.mu = Point2DType( vec.x, vec.y );
+                state.sigma = std::sqrt( area );
+                state.mu =
+                    Point2DType( state.domain[ 0 ].x + vec.x * ( state.domain[ 1 ].x - state.domain[ 0 ].x  ),
+                                 state.domain[ 0 ].y + vec.y * ( state.domain[ 1 ].y - state.domain[ 0 ].y  ) );
                 state.updateInfluence();
             }
             flush();

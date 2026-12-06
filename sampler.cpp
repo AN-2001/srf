@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <mdspan>
+#include "quadTree.h"
 #include "random.h"
 #include <stack>
 #include <unordered_set>
@@ -103,79 +104,79 @@ PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gr
     return ret;
 }
 
-// struct PointHash {
-//     RealType cellSize;
-// 
-//     std::size_t operator()( const Point2DType &p ) const
-//     {
-//         const auto x = static_cast<std::int64_t>(
-//             std::floor( p.x / cellSize )
-//         );
-//         const auto y = static_cast<std::int64_t>(
-//             std::floor( p.y / cellSize )
-//         );
-// 
-//         auto hx = std::hash<std::int64_t>{}( x );
-//         auto hy = std::hash<std::int64_t>{}( y );
-// 
-//         return hx ^ ( hy + 0x9e3779b9 + ( hx << 6 ) + ( hx >> 2 ) );
-//     }
-// };
-// 
-// struct PointEqual {
-//     RealType cellSize;
-// 
-//     bool operator()( const Point2DType &a, const Point2DType &b ) const
-//     {
-//         return std::floor( a.x / cellSize ) == std::floor( b.x / cellSize ) &&
-//                std::floor( a.y / cellSize ) == std::floor( b.y / cellSize );
-//     }
-// };
-// 
-// PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
-//                                  const SurfaceClass &surface,
-//                                  std::size_t rowPerNode, 
-//                                  std::size_t colPerNode )
-// {
-//     PointCloudType ret;
-//     std::unordered_set< Point2DType, PointHash, PointEqual > unique( 0, PointHash{ EPS }, PointEqual{ EPS } );
-// 
-//     for ( const auto &c : query.projections )
-//         for ( const auto &p : c ) 
-//             unique.insert( p );
-// 
-//     for ( const auto &node : surface.getLeaves() )
-//     {
-//         auto &domain = node -> state.domain;
-// 
-//         std::array< Point2DType, 4 > corners = {
-//             domain[ 0 ],
-//             { domain[ 1 ].x, domain[ 0 ].y },
-//             domain[ 1 ],
-//             { domain[ 0 ].x, domain[ 1 ].y }
-//         };
-//         if ( !query.isInside( corners[ 0 ] ) &&
-//              !query.isInside( corners[ 1 ] ) &&
-//              !query.isInside( corners[ 2 ] ) &&
-//              !query.isInside( corners[ 3 ] ) )
-//             continue;
-// 
-// 
-//         std::size_t i, j;
-//         for ( i = 0; i < rowPerNode; ++i ) {
-//             for ( j = 0; j < colPerNode; ++j ) {
-//                 RealType v = ( RealType( j ) / (colPerNode - 1 ) );
-//                 RealType u = ( RealType( i ) / (rowPerNode - 1 ) );
-// 
-//                 Point2DType p( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * v, 
-//                                domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * u );
-//                 if ( unique.find( p ) != unique.end() )
-//                     continue;
-//                 unique.insert( p );
-//                 if ( query.isInside( p ) )
-//                     ret.push_back( p );
-//             }
-//         }
-//     }
-//     return ret;
-// }
+struct PointHash {
+    RealType cellSize;
+
+    std::size_t operator()( const Point2DType &p ) const
+    {
+        const auto x = static_cast<std::int64_t>(
+            std::floor( p.x / cellSize )
+        );
+        const auto y = static_cast<std::int64_t>(
+            std::floor( p.y / cellSize )
+        );
+
+        auto hx = std::hash<std::int64_t>{}( x );
+        auto hy = std::hash<std::int64_t>{}( y );
+
+        return hx ^ ( hy + 0x9e3779b9 + ( hx << 6 ) + ( hx >> 2 ) );
+    }
+};
+
+struct PointEqual {
+    RealType cellSize;
+
+    bool operator()( const Point2DType &a, const Point2DType &b ) const
+    {
+        return std::floor( a.x / cellSize ) == std::floor( b.x / cellSize ) &&
+               std::floor( a.y / cellSize ) == std::floor( b.y / cellSize );
+    }
+};
+
+PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
+                                 const QuadTree &quadTree,
+                                 std::size_t rowPerNode, 
+                                 std::size_t colPerNode )
+{
+    PointCloudType ret;
+    std::unordered_set< Point2DType, PointHash, PointEqual > unique( 0, PointHash{ EPS }, PointEqual{ EPS } );
+
+    for ( const auto &c : query.projections )
+        for ( const auto &p : c ) 
+            unique.insert( p );
+
+    for ( const auto &node : quadTree.getLeaves() )
+    {
+        auto &domain = node -> domain;
+
+        std::array< Point2DType, 4 > corners = {
+            domain[ 0 ],
+            { domain[ 1 ].x, domain[ 0 ].y },
+            domain[ 1 ],
+            { domain[ 0 ].x, domain[ 1 ].y }
+        };
+        if ( !query.isInside( corners[ 0 ] ) &&
+             !query.isInside( corners[ 1 ] ) &&
+             !query.isInside( corners[ 2 ] ) &&
+             !query.isInside( corners[ 3 ] ) )
+            continue;
+
+
+        std::size_t i, j;
+        for ( i = 0; i < rowPerNode; ++i ) {
+            for ( j = 0; j < colPerNode; ++j ) {
+                RealType v = ( RealType( j ) / (colPerNode - 1 ) );
+                RealType u = ( RealType( i ) / (rowPerNode - 1 ) );
+
+                Point2DType p( domain[ 0 ].x + ( domain[ 1 ].x - domain[ 0 ].x ) * v, 
+                               domain[ 0 ].y + ( domain[ 1 ].y - domain[ 0 ].y ) * u );
+                if ( unique.find( p ) != unique.end() )
+                    continue;
+                unique.insert( p );
+                if ( query.isInside( p ) )
+                    ret.push_back( p );
+            }
+        }
+    }
+    return ret;
+}
