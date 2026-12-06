@@ -14,15 +14,7 @@
 #include "geom.h"
 #include <span>
 #include <vector>
-
-struct BVHNode {
-    AABB2DType AABB;
-    int left, right, leafIndex; /* Indices of left and right children + leafIndex if it's a leaf */
-};
-
-struct BVHLeaf {
-    std::vector< int >::iterator start, end;
-};
+#include "bvhDefs.h"
 
 class TriangleBVH 
 {

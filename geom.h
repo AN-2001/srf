@@ -404,3 +404,17 @@ constexpr RealType Triangle2DArea( const Triangle2DType &tri )
 
     return 0.5 * std::abs( cross );
 }
+
+inline void expandAABB( AABB2DType &AABB, const AABB2DType &other )
+{
+    AABB = AABB2DUnion( AABB, other );
+}
+
+inline void expandAABB( AABB2DType &AABB, const Point2DType &p )
+{
+    AABB[ 0 ].x = std::min( AABB[ 0 ].x, p.x );
+    AABB[ 0 ].y = std::min( AABB[ 0 ].y, p.y );
+
+    AABB[ 1 ].x = std::max( AABB[ 1 ].x, p.x );
+    AABB[ 1 ].y = std::max( AABB[ 1 ].y, p.y );
+}

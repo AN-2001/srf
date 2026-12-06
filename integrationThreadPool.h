@@ -26,11 +26,27 @@
 #include <mutex>
 #include <thread>
 
+
 template < std::size_t N >
 class IntegrationThreadPool 
 {
+    private:
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winterference-size"
+#endif
+        static constexpr std::size_t CACHE_LINE = std::hardware_destructive_interference_size;
+        /* Just a RealType wrapper to prevent false-sharing. */
+        struct alignas( CACHE_LINE ) ResultType {
+            RealType value;
+        };
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
+
     std::array< std::thread, N > threads;
-    std::array< RealType, N > results;
+    std::array< ResultType, N > results;
     std::mutex mutex;
     std::condition_variable workAvailable;
     std::condition_variable workCompleted;
@@ -84,11 +100,11 @@ class IntegrationThreadPool
                 std::size_t endIndex = id * numTriangles + numTriangles;
                 std::size_t residual = postedWork - numTriangles * N;
 
-                results[ id ] = 0.0;
+                results[ id ].value = 0.0;
                 for ( ; startIndex != endIndex; ++startIndex )
-                    results[ id ] += integrateTriangle( (*work)[ startIndex ], *workFunction );
+                    results[ id ].value += integrateTriangle( (*work)[ startIndex ], *workFunction );
                 if ( residual > id ) /* If we have residual work for this thread! */
-                    results[ id ] += integrateTriangle( (*work)[ N * numTriangles + id ], *workFunction );
+                    results[ id ].value += integrateTriangle( (*work)[ N * numTriangles + id ], *workFunction );
 
                 {
                     std::unique_lock< std::mutex > lock( mutex );
@@ -160,7 +176,7 @@ class IntegrationThreadPool
 
             RealType res = 0.0;
             for ( std::size_t i = 0; i < N; ++i )
-                res += results[ i ];
+                res += results[ i ].value;
             return res;
         }
 };

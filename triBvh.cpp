@@ -5,16 +5,12 @@
 #include <numeric>
 #include <vector>
 
-static constexpr std::size_t LEAF_SIZE = 4;
-
 static inline int buildRecursive( std::vector< BVHNode >&nodes,
                                   std::vector< BVHLeaf > &leaves,
                                   auto begin,
                                   auto end,
                                   auto AABBs,
                                   auto centroids );
-static inline void expandAABB( AABB2DType &AABB, const AABB2DType &other );
-static inline void expandAABB( AABB2DType &AABB, const Point2DType &p );
 
 TriangleBVH::TriangleBVH( std::span< AABB2DType > AABBs,
                           std::span< Point2DType > centroids ) :
@@ -84,7 +80,7 @@ static int buildRecursive( std::vector< BVHNode > &nodes,
         expandAABB( centroidAABB, centroids[ *iter ] );
     }
 
-    if ( numTris <= LEAF_SIZE ) {
+    if ( numTris <= BVH_LEAF_SIZE ) {
         newNode.left = -1;
         newNode.right = -1;
         leaves.emplace_back( begin, end );
@@ -109,18 +105,4 @@ static int buildRecursive( std::vector< BVHNode > &nodes,
     nodes[ index ].right = buildRecursive( nodes, leaves, mid, end, AABBs, centroids );
 
     return index;
-}
-
-void expandAABB( AABB2DType &AABB, const AABB2DType &other )
-{
-    AABB = AABB2DUnion( AABB, other );
-}
-
-void expandAABB( AABB2DType &AABB, const Point2DType &p )
-{
-    AABB[ 0 ].x = std::min( AABB[ 0 ].x, p.x );
-    AABB[ 0 ].y = std::min( AABB[ 0 ].y, p.y );
-
-    AABB[ 1 ].x = std::max( AABB[ 1 ].x, p.x );
-    AABB[ 1 ].y = std::max( AABB[ 1 ].y, p.y );
 }
