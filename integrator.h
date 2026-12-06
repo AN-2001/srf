@@ -22,9 +22,13 @@
 using EnergyFunctionType = RealType (*)(
     RealType x,
     RealType y,
-    RealType value,
-    RealType gx,
-    RealType gy
+    RealType S,
+    RealType Sx,
+    RealType Sy,
+    RealType Sxx,
+    RealType Sxy,
+    RealType Syx,
+    RealType Syy
 );
 
 class IntegratorClass

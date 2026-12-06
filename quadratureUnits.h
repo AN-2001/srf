@@ -22,7 +22,7 @@ enum class QuadratureUnitType {
 };
 
 struct QuadraturePointStruct {
-    RealType x, y, w, S, Sx, Sy, constraint;
+    RealType x, y, w, S, Sx, Sy, Sxx, Sxy, Syx, Syy, constraint;
 };
 
 class QuadratureUnitsClass {

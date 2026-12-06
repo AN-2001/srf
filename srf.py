@@ -11,9 +11,13 @@ from numba import types # type: ignore
 signature = types.float64(
     types.float64,  # x
     types.float64,  # y
-    types.float64,  # value
-    types.float64,  # gx
-    types.float64   # gy
+    types.float64,  # S
+    types.float64,  # Sx
+    types.float64,  # Sy
+    types.float64,  # Sxx
+    types.float64,  # Sxy
+    types.float64,  # Syx
+    types.float64,  # Syy
 )
 
 def plot_integrals( integrals, output_file="integrals.png" ):
@@ -46,7 +50,7 @@ def convert_ppm_to_png( input_dir ):
     print( f"Deleted {len( frames )} PPM files." )
 
 @numba.cfunc( signature )
-def energy( x, y, S, Sx, Sy ): 
+def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ): 
     return math.sqrt( 1 + Sx*Sx + Sy * Sy )
 
 srf = libSrf.LibSrfClass( 0.005 )

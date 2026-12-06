@@ -56,6 +56,7 @@ using PointCloudType = std::vector< Point2DType >;
 using AABB2DType = std::array< Point2DType, 2 >;
 using AABB3DType = std::array< Point3DType, 2 >;
 using MatType = std::array< std::array< RealType, 4 >, 4 >;
+using HessianType = std::array< std::array< RealType, 2 >, 2 >;
 
 struct CircleType {
     Point2DType center;
@@ -175,11 +176,39 @@ constexpr Vector3DType operator-( const Point3DType &p1, const Point3DType &p2 )
     return { p1.x - p2.x, p1.y - p2.y, p1.z - p2.z };
 }
 
+constexpr HessianType operator+( const HessianType &h1, const HessianType &h2 )
+{
+    HessianType ret;
+
+    ret[ 0 ][ 0 ] = h1[ 0 ][ 0 ] + h2[ 0 ][ 0 ];
+    ret[ 0 ][ 1 ] = h1[ 0 ][ 1 ] + h2[ 0 ][ 1 ];
+    ret[ 1 ][ 0 ] = h1[ 1 ][ 0 ] + h2[ 1 ][ 0 ];
+    ret[ 1 ][ 1 ] = h1[ 1 ][ 1 ] + h2[ 1 ][ 1 ];
+
+    return ret;
+}
+
+constexpr HessianType operator*( const HessianType &h1, RealType s )
+{
+    HessianType ret;
+
+    ret[ 0 ][ 0 ] = h1[ 0 ][ 0 ] * s;
+    ret[ 0 ][ 1 ] = h1[ 0 ][ 1 ] * s;
+    ret[ 1 ][ 0 ] = h1[ 1 ][ 0 ] * s;
+    ret[ 1 ][ 1 ] = h1[ 1 ][ 1 ] * s;
+
+    return ret;
+}
+
+constexpr HessianType operator*( RealType s, const HessianType &h1 )
+{
+    return h1 * s;
+}
+
 constexpr RealType vector3DdotProduct( const Vector3DType &v0, const Vector3DType &v1 )
 {
     return v0.x * v1.x + v0.y * v1.y + v0.z * v1.z;
 }
-
 
 constexpr RealType vector3Dlen( const Vector3DType &v )
 {
@@ -213,6 +242,29 @@ constexpr RealType computeGaussian( Point2DType v, Point2DType mu, RealType sigm
 constexpr Vector2DType computeGaussianGrad( Point2DType v, Point2DType mu, RealType sigma )
 {
     return -1 * ( v - mu ) * ( 1 / (sigma * sigma ) ) * computeGaussian( v, mu, sigma );
+}
+
+constexpr HessianType computeGaussianHessian(
+    Point2DType v,
+    Point2DType mu,
+    RealType sigma
+)
+{
+    const auto d = v - mu;
+    const RealType sigma2 = sigma * sigma;
+    const RealType sigma4 = sigma2 * sigma2;
+    const RealType g = computeGaussian(v, mu, sigma);
+
+    return {{
+        {{
+            (d.x * d.x / sigma4 - 1 / sigma2) * g,
+            (d.x * d.y / sigma4) * g
+        }},
+        {{
+            (d.y * d.x / sigma4) * g,
+            (d.y * d.y / sigma4 - 1 / sigma2) * g
+        }}
+    }};
 }
 
 constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &point )

@@ -36,6 +36,7 @@
 struct SurfaceEvalStruct {
     RealType val;
     Vector2DType grad;
+    HessianType hessian;
 };
 
 struct MarkovStateComponent {
@@ -59,6 +60,7 @@ struct MarkovStateComponent {
             return ret;
         ret.val = coefficient * computeGaussian( p, mu, sigma );
         ret.grad = coefficient * computeGaussianGrad( p, mu, sigma );
+        ret.hessian = coefficient * computeGaussianHessian( p, mu, sigma );
         return ret;
     }
 };
@@ -97,11 +99,12 @@ class SurfaceClass {
 
         inline SurfaceEvalStruct operator()( Point2DType p )
         {
-            SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 } };
+            SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 }, {{ { 0.0, 0.0 }, { 0.0, 0.0 } }} };
             for ( const auto &s : states ) {
                 const auto &v = s( p );
                 ret.val += v.val;
                 ret.grad = ret.grad + v.grad;
+                ret.hessian = ret.hessian + v.hessian;
             }
             return ret;
         }
