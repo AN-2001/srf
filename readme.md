@@ -42,6 +42,8 @@ they get scheduled work using a fair work division algorithm.
 
 Surfaces implement a transaction interface, after a proposal gets tested it either gets committed or discarded using standard transaction parameters.
 
+Constraints are provided as integration "penalties", the engine itself provides line integral constraints for the provided boundary conditions.
+
 In addition to the optimization system, a simple 3D rasterizer was implemented using the Bresenham algorithm, the renderer is capable of redering:
 * Quads
 * Triangles
