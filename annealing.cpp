@@ -1,5 +1,4 @@
 #include "annealing.h"
-#include "curve.h"
 #include "defs.h"
 #include "geom.h"
 #include "random.h"
@@ -22,8 +21,7 @@ static inline RealType wrap(
     RealType lower,
     RealType upper );
 
-annealingMetrics annealSurface( const Curve2DQueriesClass &curveQuery,
-                    SurfaceClass &surface,
+annealingMetrics annealSurface( SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
