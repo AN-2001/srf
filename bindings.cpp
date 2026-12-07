@@ -38,7 +38,6 @@ class LibSrfClass
     Curve2DQueriesClass query;
     QuadTree quadTree;
     MeshStruct integrationMesh, renderingMesh;
-    RealType queryGridSizes;
     std::array< uint32_t, 7 > palette;
 
     struct SamplingConfig {
@@ -129,8 +128,7 @@ class LibSrfClass
             Rendering
         };
 
-        LibSrfClass( RealType queryGridSizes = 0.1 ) :
-            queryGridSizes( queryGridSizes ),
+        LibSrfClass() :
             palette( defaultPalette ),
             integrationSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } ),
             renderingSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
@@ -159,7 +157,7 @@ class LibSrfClass
             curves.push_back( boundary );
             curves.insert( curves.end(), holes.begin(), holes.end() );
             std::cerr << LOG_TAG "Built query structure.\n";
-            query = Curve2DQueriesClass( curves, queryGridSizes );
+            query = Curve2DQueriesClass( curves );
             quadTree = QuadTree( query, maxQuadTreeDepth );
             buildMesh();
             std::cerr << LOG_TAG "Built mesh.\n";
@@ -172,7 +170,7 @@ class LibSrfClass
             QuadratureUnitsClass units( integrationMesh );
             SurfaceClass srf( units.getFlatPoints(), quadTree, threadPool );
             IntegratorClass integrator( units, energy, threadPool );
-            auto ret = annealSurface( query, srf, integrator, burnIn, cooling, betaStart, betaEnd );
+            auto ret = annealSurface( srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
             for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
@@ -340,8 +338,7 @@ PYBIND11_MODULE( libSrf, m ) {
 
     py::class_<LibSrfClass>(m, "LibSrfClass")
         .def( 
-                py::init< RealType >(),
-                py::arg( "queryGridSizes" )
+                py::init<>()
         )
         .def(
             "setBoundary",

@@ -80,30 +80,6 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
     return ret;
 }
 
-PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gridSize )
-{
-    PointCloudType ret;
-    RealType distX = ( query.AABB[ 1 ].x - query.AABB[ 0 ].x ) / gridSize;
-    RealType distY = distX * std::sqrt( 3 ) / 2.0;
-    std::size_t numPointsX = gridSize;
-    std::size_t numPointsY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / distY;
-    distY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / numPointsY;
-
-    for ( std::size_t i = 0; i < numPointsY; ++i ) {
-         RealType offset = ( i % 2 == 0 ) ? 0.0 : distX * 0.5;
-        for ( std::size_t j = 0; j < numPointsX; ++j ) {
-            Vector2DType v( j * distX + offset, i * distY );
-            Point2DType p = query.AABB[ 0 ] + v;
-            if ( query.approxDistToBoundary( p ) < 1e-3 )
-                continue;
-            if ( !query.isInside( p ) )
-                continue;
-            ret.push_back( p );
-        }
-    }
-    return ret;
-}
-
 struct PointHash {
     RealType cellSize;
 
@@ -132,6 +108,36 @@ struct PointEqual {
                std::floor( a.y / cellSize ) == std::floor( b.y / cellSize );
     }
 };
+
+PointCloudType uniformSampling( const Curve2DQueriesClass &query, std::size_t gridSize )
+{
+    PointCloudType ret;
+    std::unordered_set< Point2DType, PointHash, PointEqual > unique( 0, PointHash{ EPS }, PointEqual{ EPS } );
+
+    for ( const auto &c : query.projections )
+        for ( const auto &p : c ) 
+            unique.insert( p );
+
+    RealType distX = ( query.AABB[ 1 ].x - query.AABB[ 0 ].x ) / gridSize;
+    RealType distY = distX * std::sqrt( 3 ) / 2.0;
+    std::size_t numPointsX = gridSize;
+    std::size_t numPointsY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / distY;
+    distY = ( query.AABB[ 1 ].y - query.AABB[ 0 ].y ) / numPointsY;
+
+    for ( std::size_t i = 0; i < numPointsY; ++i ) {
+         RealType offset = ( i % 2 == 0 ) ? 0.0 : distX * 0.5;
+        for ( std::size_t j = 0; j < numPointsX; ++j ) {
+            Vector2DType v( j * distX + offset, i * distY );
+            Point2DType p = query.AABB[ 0 ] + v;
+            if ( unique.find( p ) != unique.end() )
+                continue;
+            if ( !query.isInside( p ) )
+                continue;
+            ret.push_back( p );
+        }
+    }
+    return ret;
+}
 
 PointCloudType quadTreeSampling( const Curve2DQueriesClass &query,
                                  const QuadTree &quadTree,
