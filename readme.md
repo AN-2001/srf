@@ -1,21 +1,59 @@
-# Surface optimization via simulated annealing
-This project implements surface optimization via simulated annealing
-for finding surfaces that minimize energies.
+# Surface optimization via Simulated Annealing
+An application of simulated annealing to optimize energies over height functions.
 
-The algorithm receives boundary curves, hole curves, and an annealing configuration as input. And it outputs
-a surface that minimizes an energy. Surfaces are represented via hierarchical basis functions 
-that are represented by a quad tree. The project also offers mesh building capabilities, currently a grids are built either using Poisson Disk sampling, uniform hexagonal grids, or adaptive quad-tree grids. The underlying triangular mesh is built using CDT via the Triangle library.
-Integration is done via triangle Gaussian Quadrature, and is accelerated using a custom BVH of triangles.
+This project achieves surface optimization by representing surfaces as a sum of Gaussians over 
+a triangulated domain. The user input consists of a geometry specification and energy specification.
 
-The project also implements a basic 3D renderer that outputs to PPM files, it also offers an ad-hoc linear algebra library to easily transform
-the mesh and any underlying geometric objects.
+The geometry specification is given by a boundary curve and an energy curve, and a choice of point sampling algorithm.
+The following algorithms are supported:
+* Uniform Sampling over a hexagonal grid
+* Poisson Disk sampling 
+* Quad tree based adaptive sampling
+
+The points are sampled and points outside the domain are pruned away. Once a point cloud is computed a Constrained
+Delaunay Triangulation is calculated using Shewchuck's Triangle library. The triangulation preserves boundary and hole edges. 
+
+Surfaces are represented as a finite of Gaussian functions, each function is specified by a 3 tuple consisting of:
+* Its coefficient
+* Its mean
+* Its standard deviation
+
+
+The Nx4 matrix consisting of all tuples fully describes our optimization space, the Annealer's goal is to find the optimal
+Nx4 configuration to minimize the input energy.
+
+Gaussian's get truncated using an "influence radius" which is derived using its state.
+
+Numerical integration is implemented via Gaussian Quadrature, quadrature is implemented for both triangles and lines. 
+
+The following data structures were used to accelerate the integration and surface sampling routines during the annealing loop:
+* A line and triangle BVH to accelerate look up of relevant integration units.
+* A point BVH to accelerate look up of points inside an influence radius for sampling.
+
+The following quantities are sampled from the surface:
+* Value
+* Gradient
+* Hessian
+
+Samples are cached inside of each quadrature point, the annealing routine merely uses the point BVH to update said cache.
+
+To further accelerate annealing, a threadpool was implemented, the threads are kept alive while the annealing process is running and
+they get scheduled work using a fair work division algorithm.
+
+Surfaces implement a transaction interface, after a proposal gets tested it either gets committed or discarded using standard transaction parameters.
+
+In addition to the optimization system, a simple 3D rasterizer was implemented using the Bresenham algorithm, the renderer is capable of redering:
+* Quads
+* Triangles
+* Lines
+
+Only orthographic projection is supported, and the user may provide an arbitrary linear transformation ( or a sequence of them for animation ) to be applied.
+
+Finally, to make the API simple to use, Python bindings are provided via the PyBind11 library.
+
+Examples and a project report can be find in the project directory, analysis of the results will follow.
 
 # Goals
-* Add Hessian computation to allow more interesting energies.
-* Allow the optimizer to modify the boundary conditions by representing boundaries as a weighted sum of Gaussians, this will stop 
-  the program from constraining the optimizer by enforcing an arbitrary constraint on the derivatives.
-* Simplify surface representation to optimize things.
-* Use multi-threading for integration.
 * Write unit/integration tests.
 * Plot graphs for convergence/comparison against known results.
 * Provide basic examples.
