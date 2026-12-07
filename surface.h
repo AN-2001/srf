@@ -50,7 +50,16 @@ struct MarkovStateComponent {
 
     void updateInfluence()
     {
-        this -> influence = CircleType( this -> mu, this -> sigma * INFLUENCE_RADIUS );
+        RealType absCoeff = std::abs( coefficient );
+        RealType radius;
+        if ( absCoeff < EPS )
+            radius = EPS; /* If it's 0 then we might as well not count it in! */
+        else {
+            radius = -2 * sigma * std::log( INFLUENCE_EPS / absCoeff );
+            radius = std::sqrt( radius );
+        }
+
+        this -> influence = CircleType( this -> mu, radius );
     }
 
     inline SurfaceEvalStruct operator()( Point2DType p ) const

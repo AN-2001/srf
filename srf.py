@@ -51,24 +51,30 @@ def convert_ppm_to_png( input_dir ):
 
 @numba.cfunc(signature)
 def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
-    return ( Sxx - 0.1 ) ** 2
+    return  math.sqrt( 1 + Sx * Sx + Sy * Sy )
 
-srf = libSrf.LibSrfClass( 0.005 )
+srf = libSrf.LibSrfClass()
 
 polyline = []
+hole = []
 
 for i in range( 32 ):
     t = ( i / 32.0 )
-    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ),  2.0 * math.sin( t * math.pi * 2 ), 2.0 * math.sin( t * math.pi * 16 )  ) ) 
+    polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ),  2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
+
+for i in range( 32 ):
+    t = ( i / 32.0 )
+    hole.append( ( 0.5 * math.cos( t * math.pi * 2 ),  0.5 * math.sin( t * math.pi * 2 ), 4.0 ) ) 
 
 srf.setBoundary( polyline )
+srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, 2, 2 )
-srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.05, 40  )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, 3, 3 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.05, 40 )
 
-srf.prepare( 3 )
+srf.prepare( 2 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 10_000, 100_000, 1, 50 )
+integrals, accepted, rejected = srf.anneal( energy.address, 1_000, 10_000, 0.1, 100 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

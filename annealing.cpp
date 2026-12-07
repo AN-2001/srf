@@ -61,7 +61,6 @@ annealingMetrics annealSurface( SurfaceClass &surface,
                 Vector2DType rVec = uniformUnitCircleSampler();
                 Point2DType newLocation = proposal.mu + rVec;
                 proposal.mu = applyBoundaryConditions( domain, newLocation );
-                proposal.updateInfluence();
                 break;
             }
             case MOVE_COEFFICIENT:
@@ -70,9 +69,10 @@ annealingMetrics annealSurface( SurfaceClass &surface,
             case MOVE_SIGMA:
                 proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 proposal.sigma = wrap( proposal.sigma, scaler * 0.1, scaler * 10.0 );
-                proposal.updateInfluence();
                 break;
         }
+
+        proposal.updateInfluence();
 
         auto prevInfluence = computeAABB( sampled.influence );
         auto proposedInfluence = computeAABB( proposal.influence );
