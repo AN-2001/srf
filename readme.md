@@ -59,6 +59,7 @@ Examples and a project report can be find in the project directory, analysis of 
 * Write unit/integration tests.
 * Plot graphs for convergence/comparison against known results.
 * Provide basic examples.
+* Performance optimization, profile using gprof and other profilers, and focus on reorganizing the quadrature point struct. Look into using SIMD during integration and sampling!
 
 # References
 * Triangle by Shewchuck Et Al.
