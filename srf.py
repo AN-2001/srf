@@ -69,12 +69,12 @@ for i in range( 32 ):
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, 3, 3 )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, 4, 4 )
 srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.05, 40 )
 
 srf.prepare( 2 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 1_000, 10_000, 0.1, 100 )
+integrals, accepted, rejected = srf.anneal( energy.address, 5_000, 100_000, 0.1, 100 )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

@@ -34,11 +34,11 @@ RealType IntegratorClass::integrateEntireDomain() const
     return threadPool.postWork( &work, &workFunction );
 }
 
-RealType IntegratorClass::integrateDeltaGivenDomain( const AABB2DType &domain,
+RealType IntegratorClass::integrateDeltaGivenDomain( const CircleType &c1, const CircleType &c2,
                                                 const MarkovStateComponent &curr,
                                                 const MarkovStateComponent &proposed ) const
 {
-    std::vector< int > work = bvh.query( domain );
+    std::vector< int > work = bvh.query( c1, c2 );
     std::function< RealType( int ) >
         workFunction = [&]( int idx ) -> RealType {
                     RealType res = 0.0;

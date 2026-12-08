@@ -4,8 +4,7 @@
 void SurfaceClass::commit( MarkovStateComponent &component,
                            MarkovStateComponent proposal )
 {
-    AABB2DType combined = AABB2DUnion( computeAABB( component.influence ), computeAABB( proposal.influence ) );
-    auto work = bvh.query( combined );
+    auto work = bvh.query( component.influence, proposal.influence );
     std::function< RealType( int ) >
         workFunction = [&]( int idx ) -> RealType {
             auto &p = points[ idx ];

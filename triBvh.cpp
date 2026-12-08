@@ -25,7 +25,8 @@ TriangleBVH::TriangleBVH( std::span< AABB2DType > AABBs,
 }
 
 
-void TriangleBVH::queryAux( const AABB2DType &domain,
+void TriangleBVH::queryAux( const CircleType &c1,
+                            const CircleType &c2,
                             int node,
                             std::vector< int > &ret ) const
 {
@@ -33,24 +34,26 @@ void TriangleBVH::queryAux( const AABB2DType &domain,
         return;
 
     const BVHNode &ref = nodes[ node ];
-    if ( !AABB2DIntersection( domain, ref.AABB ) )
+    if ( !AABB2DCircleIntersection( ref.AABB, c1 ) &&
+            !AABB2DCircleIntersection( ref.AABB, c2 ) )
         return;
 
     if ( ref.leafIndex >= 0 ) {
         for ( auto iter = leaves[ ref.leafIndex ].start; iter != leaves[ ref.leafIndex ].end; ++iter )
-            if ( AABB2DIntersection( AABBs[ *iter ], domain ) )
+            if ( AABB2DCircleIntersection( AABBs[ *iter ], c1 ) ||
+                    AABB2DCircleIntersection( AABBs[ *iter ], c2 ) )
                 ret.push_back( *iter );
         return;
     }
 
-    queryAux( domain, ref.left, ret );
-    queryAux( domain, ref.right, ret );
+    queryAux( c1, c2, ref.left, ret );
+    queryAux( c1, c2, ref.right, ret );
 }
 
-std::vector< int > TriangleBVH::query( const AABB2DType &domain ) const
+std::vector< int > TriangleBVH::query( const CircleType &c1, const CircleType &c2 ) const
 {
     std::vector< int > ret = {};
-    queryAux( domain, 0, ret );
+    queryAux( c1, c2, 0, ret );
     return ret;
 }
 

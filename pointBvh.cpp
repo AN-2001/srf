@@ -24,32 +24,35 @@ PointBVH::PointBVH( std::span< QuadraturePointStruct > points ) :
 }
 
 
-void PointBVH::queryAux( const AABB2DType &domain,
-                            int node,
-                            std::vector< int > &ret ) const
+void PointBVH::queryAux( const CircleType &c1,
+                         const CircleType &c2,
+                         int node,
+                         std::vector< int > &ret ) const
 {
     if ( node == -1 )
         return;
 
     const BVHNode &ref = nodes[ node ];
-    if ( !AABB2DIntersection( domain, ref.AABB ) )
+    if ( !AABB2DCircleIntersection( ref.AABB, c1 ) && !AABB2DCircleIntersection( ref.AABB, c2 ) )
         return;
 
     if ( ref.leafIndex >= 0 ) {
-        for ( auto iter = leaves[ ref.leafIndex ].start; iter != leaves[ ref.leafIndex ].end; ++iter )
-            if ( AABB2DPointInside( domain, Point2DType( points[ *iter ].x, points[ *iter ].y ) ) )
+        for ( auto iter = leaves[ ref.leafIndex ].start; iter != leaves[ ref.leafIndex ].end; ++iter ) {
+            Point2DType p( points[ *iter ].x, points[ *iter ].y );
+            if ( Point2DInCircle( p, c1 ) || Point2DInCircle( p, c2 ) )
                 ret.push_back( *iter );
+        }
         return;
     }
 
-    queryAux( domain, ref.left, ret );
-    queryAux( domain, ref.right, ret );
+    queryAux( c1, c2, ref.left, ret );
+    queryAux( c1, c2, ref.right, ret );
 }
 
-std::vector< int > PointBVH::query( const AABB2DType &domain ) const
+std::vector< int > PointBVH::query( const CircleType &c1, const CircleType &c2 ) const
 {
     std::vector< int > ret = {};
-    queryAux( domain, 0, ret );
+    queryAux( c1, c2, 0, ret );
     return ret;
 }
 

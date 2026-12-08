@@ -74,11 +74,10 @@ annealingMetrics annealSurface( SurfaceClass &surface,
 
         proposal.updateInfluence();
 
-        auto prevInfluence = computeAABB( sampled.influence );
-        auto proposedInfluence = computeAABB( proposal.influence );
-        auto region = AABB2DUnion( prevInfluence, proposedInfluence );
-
-        RealType delta = integrator.integrateDeltaGivenDomain( region, sampled, proposal );
+        RealType delta = integrator.integrateDeltaGivenDomain( sampled.influence,
+                          proposal.influence,
+                          sampled,
+                          proposal );
 
         bool accept = delta <= 0 ||
               uniformUnitIntervalSampler() < std::exp(-beta * delta);

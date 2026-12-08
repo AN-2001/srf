@@ -24,10 +24,13 @@ class PointBVH
         std::span< QuadraturePointStruct > points;
         std::vector< int > topology;
 
-        void queryAux( const AABB2DType &domain, int node, std::vector< int > &ret ) const;
+        void queryAux( const CircleType &c1,
+                       const CircleType &c2,
+                       int node,
+                       std::vector< int > &ret ) const;
     public:
         PointBVH( std::span< QuadraturePointStruct > points );
-        std::vector< int > query( const AABB2DType &domain ) const;
+        std::vector< int > query( const CircleType &c1, const CircleType &c2 ) const;
         const std::vector< int > &getAll() const
         {
             return topology;

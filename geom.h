@@ -470,3 +470,11 @@ inline void expandAABB( AABB2DType &AABB, const Point2DType &p )
     AABB[ 1 ].x = std::max( AABB[ 1 ].x, p.x );
     AABB[ 1 ].y = std::max( AABB[ 1 ].y, p.y );
 }
+
+inline bool AABB2DCircleIntersection( const AABB2DType &AABB,
+                                      const CircleType &circle )
+{
+    RealType clampX = std::clamp( circle.center.x, AABB[ 0 ].x, AABB[ 1 ].x );
+    RealType clampY = std::clamp( circle.center.y, AABB[ 0 ].y, AABB[ 1 ].y );
+    return Point2DInCircle( Point2DType( clampX, clampY ), circle );
+}
