@@ -175,13 +175,13 @@ class LibSrfClass
         }
 
         std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
-            anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, RealType betaStart, RealType betaEnd )
+            anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, AnnealingScheduleType schedule )
         {
             ThreadPool< NUM_THREADS > threadPool;
             QuadratureUnitsClass units( integrationMesh );
             SurfaceClass srf( rng, units.getFlatPoints(), quadTree, threadPool );
             IntegratorClass integrator( units, energy, threadPool );
-            auto ret = annealSurface( rng, srf, integrator, burnIn, cooling, betaStart, betaEnd );
+            auto ret = annealSurface( rng, srf, integrator, burnIn, cooling, schedule );
 
             for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
@@ -421,26 +421,21 @@ PYBIND11_MODULE( libSrf, m ) {
                     std::uintptr_t energyFunction,
                     std::size_t burnIn,
                     std::size_t cooling,
-                    RealType betaStart,
-                    RealType betaEnd
+                    std::uintptr_t schedule
                   ) {
-                auto function = reinterpret_cast<EnergyFunctionType>(
-                        energyFunction
-                        );
-                return self.anneal(
-                        function,
-                        burnIn,
-                        cooling,
-                        betaStart,
-                        betaEnd
-                        );
+                    auto energyFunc = reinterpret_cast<EnergyFunctionType>(
+                            energyFunction
+                            );
+                    auto scheduleFunc = reinterpret_cast<AnnealingScheduleType>(
+                            schedule
+                            );
+                    return self.anneal( energyFunc, burnIn, cooling, scheduleFunc );
                 },
             "Anneal the surface to minimize surface area",
             py::arg( "energyFunction" ),
-            py::arg( "burnIn" ) = 1'000'000,
-            py::arg( "cooling" ) = 1'000'000,
-            py::arg( "betaStart" ) = 1,
-            py::arg( "betaEnd" ) = 2000,
+            py::arg( "burnIn" ),
+            py::arg( "cooling" ),
+            py::arg( "scheduleFunction" ),
             py::call_guard<py::gil_scoped_release>() /* Release the GIL while annealing! */
         )
         .def( 

@@ -17,6 +17,11 @@
 #include "surface.h"
 #include "integrator.h"
 
+using AnnealingScheduleType = RealType (*)(
+        int currIteration,
+        int totalIterations
+);
+
 struct annealingMetrics {
     std::vector< RealType > integrals = {};
     std::array< int, 3 > accepeted = { 0, 0, 0 };
@@ -28,5 +33,4 @@ annealingMetrics annealSurface( RNGClass &rng,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
-                    RealType betaStart,
-                    RealType betaEnd );
+                    AnnealingScheduleType schedule );

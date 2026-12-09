@@ -21,13 +21,16 @@ static inline RealType wrap(
     RealType lower,
     RealType upper );
 
+static inline RealType reflect(
+    RealType value,
+    RealType lowest );
+
 annealingMetrics annealSurface( RNGClass &rng,
                     SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
-                    RealType betaStart,
-                    RealType betaEnd )
+                    AnnealingScheduleType schedule )
 {
     surface.scramble();
 
@@ -39,13 +42,12 @@ annealingMetrics annealSurface( RNGClass &rng,
 
     ret.integrals.push_back( integrator.integrateEntireDomain() );
 
-    RealType beta = betaStart;
+    RealType beta = schedule( 0, cooling );
 
-    for ( std::size_t i = 0; i < n; ++i ) {
-        if ( i >= burnIn ) {
-            RealType t = RealType( i - burnIn ) / ( cooling - 1 );
-            beta = betaStart + ( betaEnd - betaStart ) * t;
-        }
+    for ( std::size_t i = 0; i <= n; ++i ) {
+        if ( i >= burnIn )
+            beta = schedule( i - burnIn, cooling );
+
         AABB2DType domain;
 
         MarkovStateComponent &sampled = surface.uniformComponentSample();
@@ -69,7 +71,7 @@ annealingMetrics annealSurface( RNGClass &rng,
                 break;
             case MOVE_SIGMA:
                 proposal.sigma += ( rng.uniformUnitIntervalSampler() - 0.5 ) * 2.0;
-                proposal.sigma = wrap( proposal.sigma, scaler * 0.1, scaler * 10.0 );
+                proposal.sigma = reflect( proposal.sigma, scaler * 0.1 );
                 break;
         }
 
@@ -105,8 +107,8 @@ Point2DType applyBoundaryConditions( const AABB2DType &domain,
     Vector2DType dist = point - domain[ 0 ];
     RealType width = domain[ 1 ].x - domain[ 0 ].x;
     RealType height = domain[ 1 ].y - domain[ 0 ].y;
-    dist.x = std::fmod( std::fmod( dist.x, width ) + width, width );
-    dist.y = std::fmod( std::fmod( dist.y, height ) + height, height );
+    dist.x = wrap( dist.x, 0, width );
+    dist.y = wrap( dist.y, 0, height );
     return domain[ 0 ] + dist;
 }
 
@@ -116,12 +118,19 @@ RealType wrap(
     RealType upper )
 {
     RealType range = upper - lower;
-    assert( range > EPS );
-
     RealType x = std::fmod( value - lower, range );
 
     if ( x < 0.0 )
         x += range;
 
     return lower + x;
+}
+
+static inline RealType reflect(
+    RealType value,
+    RealType lowest )
+{
+    if ( value >= lowest )
+        return value;
+    return 2 * lowest - value;
 }

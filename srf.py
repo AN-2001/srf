@@ -8,7 +8,7 @@ import numba
 
 from numba import types # type: ignore
 
-signature = types.float64(
+energySignature = types.float64(
     types.float64,  # x
     types.float64,  # y
     types.float64,  # S
@@ -18,6 +18,11 @@ signature = types.float64(
     types.float64,  # Sxy
     types.float64,  # Syx
     types.float64,  # Syy
+)
+
+scheduleSignature = types.float64(
+    types.int32,  # currIter
+    types.int32,  # totalIter
 )
 
 def plot_integrals( integrals, output_file="integrals.png" ):
@@ -49,9 +54,15 @@ def convert_ppm_to_png( input_dir ):
     print( f"Converted {len( frames )} PPM files to PNG." )
     print( f"Deleted {len( frames )} PPM files." )
 
-@numba.cfunc(signature)
+@numba.cfunc( energySignature )
 def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
     return  math.sqrt( 1 + Sx * Sx + Sy * Sy )
+
+@numba.cfunc( scheduleSignature )
+def schedule( currIter, totalIter ):
+    t = currIter / float( totalIter )
+    beta = 0.1 * ( 1 - t ) + 100 * t
+    return beta
 
 srf = libSrf.LibSrfClass( seed = 123 )
 
@@ -74,7 +85,7 @@ srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.05, maxAttemp
 
 srf.prepare( maxQuadTreeDepth = 2 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 5_000, 100_000, 0.1, 100 )
+integrals, accepted, rejected = srf.anneal( energy.address, 5_000, 100_000, schedule.address )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
