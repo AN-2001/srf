@@ -61,6 +61,15 @@ using HessianType = std::array< std::array< RealType, 2 >, 2 >;
 struct CircleType {
     Point2DType center;
     RealType r;
+    RealType rr;
+
+    CircleType() = default;
+
+    CircleType( Point2DType center, RealType r ) 
+        : center( center ),
+          r( r ),
+          rr( r * r )
+    {}
 };
 
 /* Represents a planar segment. */
@@ -332,7 +341,7 @@ constexpr Quad3DType AABB2DToQuad( const AABB2DType &AABB,
 
 constexpr bool Point2DInCircle( const Point2DType &p, const CircleType &c ) 
 {
-    return vector2Dlen( p - c.center ) < c.r;
+    return vector2DdotProduct( p - c.center, p - c.center ) < c.rr;
 }
 
 constexpr bool AABB2DLineSegmentIntersection( const AABB2DType &AABB,
