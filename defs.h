@@ -15,6 +15,6 @@ using RealType = double;
 
 static constexpr RealType EPS = 1e-9;
 static constexpr RealType INFLUENCE_EPS = 1e-8;
-static constexpr std::size_t NUM_THREADS = 8;
+static constexpr std::size_t NUM_THREADS = 4;
 static constexpr std::size_t QUADRATURE_POINTS_PER_UNIT = 7;
 constexpr std::size_t BVH_LEAF_SIZE = 4;
