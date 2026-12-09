@@ -14,10 +14,9 @@ void SurfaceClass::commit( MarkovStateComponent &component,
             p.Sx = p.Sx - eval0.grad.x + eval1.grad.x;
             p.Sy = p.Sy - eval0.grad.y + eval1.grad.y;
 
-            p.Sxx = p.Sxx - eval0.hessian[ 0 ][ 0 ] + eval1.hessian[ 0 ][ 0 ];
-            p.Sxy = p.Sxy - eval0.hessian[ 0 ][ 1 ] + eval1.hessian[ 0 ][ 1 ];
-            p.Syx = p.Syx - eval0.hessian[ 1 ][ 0 ] + eval1.hessian[ 1 ][ 0 ];
-            p.Syy = p.Syy - eval0.hessian[ 1 ][ 1 ] + eval1.hessian[ 1 ][ 1 ];
+            p.Sxx = p.Sxx - eval0.hessian[ 0 ] + eval1.hessian[ 0 ];
+            p.Sxy = p.Sxy - eval0.hessian[ 1 ] + eval1.hessian[ 1 ];
+            p.Syy = p.Syy - eval0.hessian[ 2 ] + eval1.hessian[ 2 ];
 
             return 0.0; /* Irrelevant here! */
         };
@@ -35,9 +34,8 @@ void SurfaceClass::flush()
         p.Sx = val.grad.x;
         p.Sy = val.grad.y;
 
-        p.Sxx = val.hessian[ 0 ][ 0 ];
-        p.Sxy = val.hessian[ 0 ][ 1 ];
-        p.Syx = val.hessian[ 1 ][ 0 ];
-        p.Syy = val.hessian[ 1 ][ 1 ];
+        p.Sxx = val.hessian[ 0 ];
+        p.Sxy = val.hessian[ 1 ];
+        p.Syy = val.hessian[ 2 ];
     }
 }

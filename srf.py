@@ -56,15 +56,16 @@ def convert_ppm_to_png( input_dir ):
 
 @numba.cfunc( energySignature )
 def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
-    return  Sx * Sx + Sy * Sy
+    f = 3.0 * math.sin( ( x**2 + y**2 ) * 3.0 )
+    return ( S - f ) **2
 
 @numba.cfunc( scheduleSignature )
 def schedule( currIter, totalIter ):
     t = currIter / float( totalIter )
-    beta = 0.1 * ( 1 - t ) + 100 * t
+    beta = 0.1 * ( 1 - t ) + 50 * t
     return beta
 
-srf = libSrf.LibSrfClass( seed = 123 )
+srf = libSrf.LibSrfClass( seed = 782001 )
 
 polyline = []
 hole = []
@@ -73,19 +74,14 @@ for i in range( 32 ):
     t = ( i / 32.0 )
     polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ),  2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
-for i in range( 32 ):
-    t = ( i / 32.0 )
-    hole.append( ( 0.5 * math.cos( t * math.pi * 2 ),  0.5 * math.sin( t * math.pi * 2 ), 4.0 ) ) 
-
 srf.setBoundary( polyline )
-srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, rowsPerNode = 3, colsPerNode = 3 )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, rowsPerNode = 2, colsPerNode = 2 )
 srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.01, maxAttempts = 40 )
 
-srf.prepare( maxQuadTreeDepth = 8 )
+srf.prepare( maxQuadTreeDepth = 3 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 5_000, 100_000, schedule.address )
+integrals, accepted, rejected = srf.anneal( energy.address, 100_000, 400_000, schedule.address )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -97,8 +93,8 @@ trans = (
         libSrf.MatRotateX( isoX )
        )
 
-srf.render( "output/output_ang0.ppm", trans, -1.0, True )
-srf.render( "output/output_ang0_wire.ppm", trans, 1.0, True )
+srf.render( "output/output_ang0.ppm", trans, -1.0, False )
+srf.render( "output/output_ang0_wire.ppm", trans, 1.0, False )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -107,8 +103,8 @@ trans = (
         libSrf.MatScale( 150 ) 
        )
 
-srf.render( "output/output_ang1.ppm", trans, -1.0, True )
-srf.render( "output/output_ang1_wire.ppm", trans, 1.0, True )
+srf.render( "output/output_ang1.ppm", trans, -1.0, False )
+srf.render( "output/output_ang1_wire.ppm", trans, 1.0, False )
 convert_ppm_to_png( "output" )
 
 plot_integrals( integrals, "output/integrals.png" )

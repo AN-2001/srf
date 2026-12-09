@@ -65,7 +65,7 @@ QuadratureUnitsClass::QuadratureUnitsClass( const MeshStruct &mesh )
                 q.a * tri.p1.y +
                 q.b * tri.p2.y +
                 q.c * tri.p3.y;
-            points.emplace_back( x, y, q.weight, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
+            points.emplace_back( x, y, q.weight, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
         }
         types.emplace_back( QuadratureUnitType::TRIANGLE );
     }
@@ -83,7 +83,7 @@ QuadratureUnitsClass::QuadratureUnitsClass( const MeshStruct &mesh )
             const RealType x = ( 1.0 - q.t ) * p1.x + q.t * p2.x;
             const RealType y = ( 1.0 - q.t ) * p1.y + q.t * p2.y;
             const RealType h = ( 1.0 - q.t ) * p1.z + q.t * p2.z;
-            points.emplace_back( x, y, q.weight, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, h );
+            points.emplace_back( x, y, q.weight, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, h );
         }
         types.emplace_back( QuadratureUnitType::LINE );
     }

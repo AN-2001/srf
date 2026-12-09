@@ -64,7 +64,7 @@ struct MarkovStateComponent {
 
     inline SurfaceEvalStruct operator()( Point2DType p ) const
     {
-        SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 }, { { { 0.0, 0.0 }, { 0.0, 0.0 } } } };
+        SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 }, { { 0.0, 0.0, 0.0 } } };
         if ( !Point2DInCircle( p, influence ) )
             return ret;
         ret.val = coefficient * computeGaussian( p, mu, sigma );
@@ -111,7 +111,7 @@ class SurfaceClass {
 
         inline SurfaceEvalStruct operator()( Point2DType p )
         {
-            SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 }, {{ { 0.0, 0.0 }, { 0.0, 0.0 } }} };
+            SurfaceEvalStruct ret{ 0.0, { 0.0, 0.0 }, { 0.0, 0.0, 0.0 } };
             for ( const auto &s : states ) {
                 const auto &v = s( p );
                 ret.val += v.val;

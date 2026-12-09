@@ -56,7 +56,9 @@ using PointCloudType = std::vector< Point2DType >;
 using AABB2DType = std::array< Point2DType, 2 >;
 using AABB3DType = std::array< Point3DType, 2 >;
 using MatType = std::array< std::array< RealType, 4 >, 4 >;
-using HessianType = std::array< std::array< RealType, 2 >, 2 >;
+
+/* Three elements since our surfaces are a finite sum of gaussians, it's guaranteed that Sxy = Syx */
+using HessianType = std::array< RealType, 3 >;
 
 struct CircleType {
     Point2DType center;
@@ -189,10 +191,9 @@ constexpr HessianType operator+( const HessianType &h1, const HessianType &h2 )
 {
     HessianType ret;
 
-    ret[ 0 ][ 0 ] = h1[ 0 ][ 0 ] + h2[ 0 ][ 0 ];
-    ret[ 0 ][ 1 ] = h1[ 0 ][ 1 ] + h2[ 0 ][ 1 ];
-    ret[ 1 ][ 0 ] = h1[ 1 ][ 0 ] + h2[ 1 ][ 0 ];
-    ret[ 1 ][ 1 ] = h1[ 1 ][ 1 ] + h2[ 1 ][ 1 ];
+    ret[ 0 ] = h1[ 0 ] + h2[ 0 ];
+    ret[ 1 ] = h1[ 1 ] + h2[ 1 ];
+    ret[ 2 ] = h1[ 2 ] + h2[ 2 ];
 
     return ret;
 }
@@ -201,10 +202,9 @@ constexpr HessianType operator*( const HessianType &h1, RealType s )
 {
     HessianType ret;
 
-    ret[ 0 ][ 0 ] = h1[ 0 ][ 0 ] * s;
-    ret[ 0 ][ 1 ] = h1[ 0 ][ 1 ] * s;
-    ret[ 1 ][ 0 ] = h1[ 1 ][ 0 ] * s;
-    ret[ 1 ][ 1 ] = h1[ 1 ][ 1 ] * s;
+    ret[ 0 ] = h1[ 0 ] * s;
+    ret[ 1 ] = h1[ 1 ] * s;
+    ret[ 2 ] = h1[ 2 ] * s;
 
     return ret;
 }
@@ -265,15 +265,10 @@ constexpr HessianType computeGaussianHessian(
     const RealType g = computeGaussian(v, mu, sigma);
 
     return {{
-        {{
             (d.x * d.x / sigma4 - 1 / sigma2) * g,
-            (d.x * d.y / sigma4) * g
-        }},
-        {{
-            (d.y * d.x / sigma4) * g,
+            (d.x * d.y / sigma4) * g,
             (d.y * d.y / sigma4 - 1 / sigma2) * g
-        }}
-    }};
+        }};
 }
 
 constexpr bool AABB2DPointInside( const AABB2DType &AABB, const Point2DType &point )

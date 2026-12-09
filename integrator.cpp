@@ -19,7 +19,7 @@ RealType IntegratorClass::integrateEntireDomain() const
                             res += point.w * energy( point.x, point.y,
                                                      point.S,
                                                      point.Sx, point.Sy,
-                                                     point.Sxx, point.Sxy, point.Syx, point.Syy );
+                                                     point.Sxx, point.Sxy, point.Sxy, point.Syy );
                         }
                     } else {
                         for ( std::size_t i = 0; i < QUADRATURE_POINTS_PER_UNIT; ++i ) {
@@ -52,20 +52,19 @@ RealType IntegratorClass::integrateDeltaGivenDomain( const CircleType &c1, const
                             RealType proposedSx = point.Sx - eval0.grad.x + eval1.grad.x;
                             RealType proposedSy = point.Sy - eval0.grad.y + eval1.grad.y;
 
-                            RealType proposedSxx = point.Sxx - eval0.hessian[ 0 ][ 0 ] + eval1.hessian[ 0 ][ 0 ];
-                            RealType proposedSxy = point.Sxy - eval0.hessian[ 0 ][ 1 ] + eval1.hessian[ 0 ][ 1 ];
-                            RealType proposedSyx = point.Syx - eval0.hessian[ 1 ][ 0 ] + eval1.hessian[ 1 ][ 0 ];
-                            RealType proposedSyy = point.Syy - eval0.hessian[ 1 ][ 1 ] + eval1.hessian[ 1 ][ 1 ];
+                            RealType proposedSxx = point.Sxx - eval0.hessian[ 0 ] + eval1.hessian[ 0 ];
+                            RealType proposedSxy = point.Sxy - eval0.hessian[ 1 ] + eval1.hessian[ 1 ];
+                            RealType proposedSyy = point.Syy - eval0.hessian[ 2 ] + eval1.hessian[ 2 ];
 
                             res += point.w * ( 
                                     energy( point.x, point.y,
                                             proposedS,
                                             proposedSx, proposedSy,
-                                            proposedSxx, proposedSxy, proposedSyx, proposedSyy ) - 
+                                            proposedSxx, proposedSxy, proposedSxy, proposedSyy ) - 
                                     energy( point.x, point.y,
                                             point.S,
                                             point.Sx, point.Sy,
-                                            point.Sxx, point.Sxy, point.Syx, point.Syy )
+                                            point.Sxx, point.Sxy, point.Sxy, point.Syy )
                                     ); 
                         }
                     } else {
