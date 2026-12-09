@@ -3,17 +3,9 @@
 #include <cstdio>
 #include <random>
 
-// static std::random_device rd{};
-static std::mt19937 gen{ [](){
-    std::random_device rd{};
-    unsigned seed = rd();
-    std::fprintf( stderr, "THE SEED IS %u\n", seed );
-    return seed;
-}()};
-static std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
 static constexpr RealType pi = std::numbers::pi_v< RealType >;
 
-Vector2DType uniformAnnulusSampler( RealType r )
+Vector2DType RNGClass::uniformAnnulusSampler( RealType r )
 {
     RealType u = dist( gen ),
              v = dist( gen ),
@@ -22,12 +14,12 @@ Vector2DType uniformAnnulusSampler( RealType r )
     return { rho * cos( theta ), rho * sin( theta ) };
 }
 
-RealType uniformUnitIntervalSampler()
+RealType RNGClass::uniformUnitIntervalSampler()
 {
     return dist( gen );
 }
 
-Vector2DType uniformUnitCircleSampler()
+Vector2DType RNGClass::uniformUnitCircleSampler()
 {
     RealType u = dist(gen),
              v = dist(gen),
@@ -37,12 +29,12 @@ Vector2DType uniformUnitCircleSampler()
     return { rho * cos(theta), rho * sin(theta) };
 }
 
-Vector2DType uniformUnitSquareSampler()
+Vector2DType RNGClass::uniformUnitSquareSampler()
 {
     return { dist( gen ), dist( gen ) };
 }
 
-std::size_t uniformIntegerSample( std::size_t n )
+std::size_t RNGClass::uniformIntegerSample( std::size_t n )
 {
     assert( n > 0 );
     std::uniform_int_distribution< std::size_t > dist( 0, n - 1 );

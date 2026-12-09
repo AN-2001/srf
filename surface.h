@@ -80,15 +80,18 @@ static_assert(std::is_trivially_copy_constructible_v<MarkovStateComponent>);
 static_assert(std::is_trivially_destructible_v<MarkovStateComponent>);
 
 class SurfaceClass {
+    RNGClass &rng;
     std::vector< MarkovStateComponent > states;
     std::span< QuadraturePointStruct > points;
     PointBVH bvh;
     ThreadPool< NUM_THREADS > &threadPool;
 
     public:
-        SurfaceClass( std::span< QuadraturePointStruct > points,
+        SurfaceClass( RNGClass &rng,
+                      std::span< QuadraturePointStruct > points,
                       const QuadTree &quadTree,
                       ThreadPool< NUM_THREADS > &pool ) :
+            rng( rng ),
             points( points ),
             bvh( points ),
             threadPool( pool )
@@ -120,17 +123,17 @@ class SurfaceClass {
 
         inline MarkovStateComponent &uniformComponentSample()
         {
-            return states[ uniformIntegerSample( states.size() ) ];
+            return states[ rng.uniformIntegerSample( states.size() ) ];
         }
 
         inline void scramble()
         {
             for ( auto &state : states )
             {
-                auto vec = uniformUnitSquareSampler();
+                auto vec = rng.uniformUnitSquareSampler();
                 RealType area = ( state.domain[ 1 ].x - state.domain[ 0 ].x ) * 
                                 ( state.domain[ 1 ].y - state.domain[ 0 ].y );
-                state.coefficient = ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
+                state.coefficient = ( rng.uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 state.sigma = std::sqrt( area );
                 state.mu =
                     Point2DType( state.domain[ 0 ].x + vec.x * ( state.domain[ 1 ].x - state.domain[ 0 ].x  ),

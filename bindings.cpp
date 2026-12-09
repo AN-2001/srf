@@ -15,6 +15,7 @@
 #include "integrator.h"
 #include "mesh.h"
 #include "ppm.h"
+#include "random.h"
 #include "sampler.h"
 #include "surface.h"
 #include "render.h"
@@ -32,6 +33,7 @@ namespace py = pybind11;
 
 class LibSrfClass 
 {
+    RNGClass rng;
     Polyline3DType boundary;
     std::vector< Polyline3DType > holes;
     std::vector< Point2DType > pointsInHoles;
@@ -67,7 +69,7 @@ class LibSrfClass
             PointCloudType integrationSamples, renderingSamples;
             switch ( integrationSamplingConfig.mode ) {
                 case SamplingConfig::POISSON_DISK:
-                    integrationSamples = poissonDiskSampling( query,
+                    integrationSamples = poissonDiskSampling( rng, query,
                             integrationSamplingConfig.poissonDiskConfig.maxDist,
                             integrationSamplingConfig.poissonDiskConfig.maxAttempts );
                     break;
@@ -86,7 +88,7 @@ class LibSrfClass
 
             switch ( renderingSamplingConfig.mode ) {
                 case SamplingConfig::POISSON_DISK:
-                    renderingSamples = poissonDiskSampling( query,
+                    renderingSamples = poissonDiskSampling( rng, query,
                             renderingSamplingConfig.poissonDiskConfig.maxDist,
                             renderingSamplingConfig.poissonDiskConfig.maxAttempts );
                     break;
@@ -129,6 +131,15 @@ class LibSrfClass
         };
 
         LibSrfClass() :
+            rng(),
+            palette( defaultPalette ),
+            integrationSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } ),
+            renderingSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
+        {
+        }
+
+        LibSrfClass( uint32_t seed ) :
+            rng( seed ),
             palette( defaultPalette ),
             integrationSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } ),
             renderingSamplingConfig( { .mode = SamplingConfig::POISSON_DISK, .poissonDiskConfig = { 0.1, 40 } } )
@@ -168,9 +179,9 @@ class LibSrfClass
         {
             ThreadPool< NUM_THREADS > threadPool;
             QuadratureUnitsClass units( integrationMesh );
-            SurfaceClass srf( units.getFlatPoints(), quadTree, threadPool );
+            SurfaceClass srf( rng, units.getFlatPoints(), quadTree, threadPool );
             IntegratorClass integrator( units, energy, threadPool );
-            auto ret = annealSurface( srf, integrator, burnIn, cooling, betaStart, betaEnd );
+            auto ret = annealSurface( rng, srf, integrator, burnIn, cooling, betaStart, betaEnd );
 
             for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
@@ -341,62 +352,67 @@ PYBIND11_MODULE( libSrf, m ) {
                 py::init<>()
         )
         .def(
+                py::init< uint32_t >(),
+                "Constructor that specifies a seed for RNG",
+                py::arg( "seed" )
+        )
+        .def(
             "setBoundary",
             &LibSrfClass::setBoundary,
-            py::arg( "boundary" ),
-            "Sets the boundary of the surface."
+            "Sets the boundary of the surface.",
+            py::arg( "boundary" )
         )
         .def(
             "setPalette",
             &LibSrfClass::setPalette,
-            py::arg( "palette" ),
-            "Sets the colour palette for rendering."
+            "Sets the colour palette for rendering.",
+            py::arg( "palette" )
         )
         .def( 
             "addHole",
             &LibSrfClass::addHole,
+            "Adds a hole curve, the hole curve must be inside the boundary, no checks are provided.",
             py::arg( "hole" ),
-            py::arg( "pointInHole" ),
-            "Adds a hole curve, the hole curve must be inside the boundary, no checks are provided."
+            py::arg( "pointInHole" )
         )
         .def( 
             "prepare",
             &LibSrfClass::prepare,
-            py::arg( "maxQuadTreeDepth" ),
-            "Prepare the underlying systems to be able to work with the surface."
+            "Prepare the underlying systems to be able to work with the surface.",
+            py::arg( "maxQuadTreeDepth" )
         )
         .def(
             "render",
             py::overload_cast< const std::string&, const MatType&, RealType, bool >( &LibSrfClass::render ),
+            "Render a single frame given a transform, only PPM files are currently supported.",
             py::arg( "filename" ),
             py::arg( "transform" ),
             py::arg( "strokeColour" ) = -1,
-            py::arg( "drawQuadTree" ) = false,
-            "Render a single frame given a transform, only PPM files are currently supported."
+            py::arg( "drawQuadTree" ) = false
         )
         .def(
             "render",
             py::overload_cast< const std::string&, const std::vector< MatType >&, RealType, bool >( &LibSrfClass::render ),
+            "Render multiple frames given a sequence of transforms, numbering is automatic. Only PPMs files are currently supported.",
             py::arg( "filename" ),
             py::arg( "transform" ),
             py::arg( "strokeColour" ) = -1,
-            py::arg( "drawQuadTree" ) = false,
-            "Render multiple frames given a sequence of transforms, numbering is automatic. Only PPMs files are currently supported."
+            py::arg( "drawQuadTree" ) = false
         )
         .def( 
             "setPoissonDiskSampling",
             &LibSrfClass::setPoissonDiskSampling,
+            "Sets the meshing mode to Poisson disk sampling",
             py::arg( "meshType" ),
             py::arg( "maxDist" ),
-            py::arg( "maxAttempts" ),
-            "Sets the meshing mode to Poisson disk sampling"
+            py::arg( "maxAttempts" )
         )
         .def( 
             "setUniformSampling",
             &LibSrfClass::setUniformSampling,
+            "Sets the meshing mode to uniform sampling",
             py::arg( "meshType" ),
-            py::arg( "gridSize" ),
-            "Sets the meshing mode to uniform sampling"
+            py::arg( "gridSize" )
         )
         .def( 
             "anneal",
@@ -419,21 +435,21 @@ PYBIND11_MODULE( libSrf, m ) {
                         betaEnd
                         );
                 },
+            "Anneal the surface to minimize surface area",
             py::arg( "energyFunction" ),
             py::arg( "burnIn" ) = 1'000'000,
             py::arg( "cooling" ) = 1'000'000,
             py::arg( "betaStart" ) = 1,
             py::arg( "betaEnd" ) = 2000,
-            "Anneal the surface to minimize surface area",
             py::call_guard<py::gil_scoped_release>() /* Release the GIL while annealing! */
         )
         .def( 
             "setAdaptiveSampling",
             &LibSrfClass::setAdaptiveSampling,
+            "Sets the meshing mode to adaptive sampling",
             py::arg( "meshType" ),
             py::arg( "rowsPerNode" ),
-            py::arg( "colsPerNode" ),
-            "Sets the meshing mode to adaptive sampling" );
+            py::arg( "colsPerNode" ) );
 
     py::enum_<LibSrfClass::MeshType>(m, "MeshType")
     .value("Integration", LibSrfClass::MeshType::Integration)

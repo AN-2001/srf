@@ -14,6 +14,7 @@
 #include <vector>
 #include "defs.h"
 #include "geom.h"
+#include "random.h"
 
 /* Curves come in as polylines. */
 using Polyline2DType = std::vector< Point2DType >;
@@ -66,7 +67,8 @@ class Curve2DQueriesClass {
         }
 
         /* Kinda janky, but the sampler needs a lot of this data and it's kinda internal. */
-        friend PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
+        friend PointCloudType poissonDiskSampling( RNGClass &rng,
+                                            const Curve2DQueriesClass &query,
                                             RealType r,
                                             std::size_t k );
         friend PointCloudType uniformSampling( const Curve2DQueriesClass &query,

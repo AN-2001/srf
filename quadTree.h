@@ -12,7 +12,6 @@
 
 #include "curve.h"
 #include "geom.h"
-#include "random.h"
 #include "render.h"
 #include <list>
 #include <utility>
@@ -83,12 +82,6 @@ class QuadTree {
         }
 
         std::vector< QuadTreeNodeStruct * > leafQuery( const AABB2DType &AABB ) const;
-
-        inline QuadTreeNodeStruct *getRandomNode()
-        {
-            std::size_t r = uniformIntegerSample( nodeVector.size() );
-            return nodeVector[ r ];
-        }
 
         void render( auto ppmView, auto &trans )
         {

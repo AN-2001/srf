@@ -53,7 +53,7 @@ def convert_ppm_to_png( input_dir ):
 def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
     return  math.sqrt( 1 + Sx * Sx + Sy * Sy )
 
-srf = libSrf.LibSrfClass()
+srf = libSrf.LibSrfClass( seed = 123 )
 
 polyline = []
 hole = []
@@ -69,10 +69,10 @@ for i in range( 32 ):
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, 4, 4 )
-srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, 0.05, 40 )
+srf.setAdaptiveSampling( libSrf.MeshType.Integration, rowsPerNode = 4, colsPerNode = 4 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.05, maxAttempts = 40 )
 
-srf.prepare( 2 )
+srf.prepare( maxQuadTreeDepth = 2 )
 
 integrals, accepted, rejected = srf.anneal( energy.address, 5_000, 100_000, 0.1, 100 )
 

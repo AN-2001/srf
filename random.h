@@ -12,18 +12,43 @@
 
 #include "defs.h"
 #include "geom.h"
+#include <cstdint>
+#include <cstdio>
+#include <random>
 
-/* uniformally sample an annulus around ( 0, 0 ) with inner radius r and outer radius 2r */
-Vector2DType uniformAnnulusSampler( RealType r );
+class RNGClass {
 
-/* Uniformally sample inside the unit interval. */
-RealType uniformUnitIntervalSampler();
+    private:
+        std::mt19937 gen;
+        std::uniform_real_distribution< RealType > dist{ 0.0, 1.0 };
 
-/* Uniformally sample inside the unit circle. */
-Vector2DType uniformUnitCircleSampler();
+    public:
+        RNGClass() 
+        {
+            uint32_t seed = std::random_device()();
+            gen = std::mt19937( seed );
+            std::fprintf( stderr, "The random seed is %u\n", seed );
+        }
 
-/* Uniformally sample inside the unit square. */
-Vector2DType uniformUnitSquareSampler();
 
-/* Uniformally samples from 0 up to n, excluding n. */
-std::size_t uniformIntegerSample( std::size_t n );
+        RNGClass( uint32_t seed ) :
+            gen( seed )
+        {
+            std::fprintf( stderr, "The random seed is %u\n", seed );
+        }
+
+        /* uniformally sample an annulus around ( 0, 0 ) with inner radius r and outer radius 2r */
+        Vector2DType uniformAnnulusSampler( RealType r );
+
+        /* Uniformally sample inside the unit interval. */
+        RealType uniformUnitIntervalSampler();
+
+        /* Uniformally sample inside the unit circle. */
+        Vector2DType uniformUnitCircleSampler();
+
+        /* Uniformally sample inside the unit square. */
+        Vector2DType uniformUnitSquareSampler();
+
+        /* Uniformally samples from 0 up to n, excluding n. */
+        std::size_t uniformIntegerSample( std::size_t n );
+};

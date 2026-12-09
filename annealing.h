@@ -13,6 +13,7 @@
 
 #pragma once
 #include "defs.h"
+#include "random.h"
 #include "surface.h"
 #include "integrator.h"
 
@@ -22,7 +23,8 @@ struct annealingMetrics {
     std::array< int, 3 > rejected = { 0, 0, 0 };
 };
 
-annealingMetrics annealSurface( SurfaceClass &surface,
+annealingMetrics annealSurface( RNGClass &rng,
+                    SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,

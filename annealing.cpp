@@ -21,7 +21,8 @@ static inline RealType wrap(
     RealType lower,
     RealType upper );
 
-annealingMetrics annealSurface( SurfaceClass &surface,
+annealingMetrics annealSurface( RNGClass &rng,
+                    SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
                     std::size_t cooling,
@@ -54,20 +55,20 @@ annealingMetrics annealSurface( SurfaceClass &surface,
 
         RealType scaler = std::sqrt( ( domain[ 1 ].x - domain[ 0 ].x ) * ( domain[ 1 ].y - domain[ 0 ].y ) );
 
-        int move = uniformIntegerSample( 3 );
+        int move = rng.uniformIntegerSample( 3 );
         switch ( move )
         {
             case MOVE_MU: {
-                Vector2DType rVec = uniformUnitCircleSampler();
+                Vector2DType rVec = rng.uniformUnitCircleSampler();
                 Point2DType newLocation = proposal.mu + rVec;
                 proposal.mu = applyBoundaryConditions( domain, newLocation );
                 break;
             }
             case MOVE_COEFFICIENT:
-                proposal.coefficient += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
+                proposal.coefficient += ( rng.uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 break;
             case MOVE_SIGMA:
-                proposal.sigma += ( uniformUnitIntervalSampler() - 0.5 ) * 2.0;
+                proposal.sigma += ( rng.uniformUnitIntervalSampler() - 0.5 ) * 2.0;
                 proposal.sigma = wrap( proposal.sigma, scaler * 0.1, scaler * 10.0 );
                 break;
         }
@@ -80,7 +81,7 @@ annealingMetrics annealSurface( SurfaceClass &surface,
                           proposal );
 
         bool accept = delta <= 0 ||
-              uniformUnitIntervalSampler() < std::exp(-beta * delta);
+              rng.uniformUnitIntervalSampler() < std::exp(-beta * delta);
 
         if ( accept ) {
             surface.commit( sampled, proposal );

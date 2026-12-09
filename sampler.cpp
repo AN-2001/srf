@@ -12,7 +12,8 @@
 #include <vector>
 
 /* TODO: Consider builder a better abstraction here, not high priority since the mess is well contained. */
-PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
+PointCloudType poissonDiskSampling( RNGClass &rng,
+                                    const Curve2DQueriesClass &query,
                                     RealType r,
                                     std::size_t k )
 {
@@ -50,7 +51,7 @@ PointCloudType poissonDiskSampling( const Curve2DQueriesClass &query,
 
         std::size_t attempts = 0;
         for ( ; attempts < k; ++attempts ) {
-            auto sample = p + uniformAnnulusSampler( r );
+            auto sample = p + rng.uniformAnnulusSampler( r );
             if ( !query.isInside( sample ) )
                 continue;
 
