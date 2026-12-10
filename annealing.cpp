@@ -25,7 +25,7 @@ static inline RealType reflect(
     RealType value,
     RealType lowest );
 
-annealingMetrics annealSurface( RNGClass &rng,
+std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
                     SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
@@ -34,13 +34,22 @@ annealingMetrics annealSurface( RNGClass &rng,
 {
     surface.scramble();
 
-    annealingMetrics ret = {};
+    std::vector< annealingMetricsUnit > ret = {};
 
     std::size_t n = burnIn + cooling;
 
-    ret.integrals.reserve( n );
+    ret.reserve( n );
+    annealingMetricsUnit unit;
 
-    ret.integrals.push_back( integrator.integrateEntireDomain() );
+    unit.incrementalIntegral = integrator.integrateEntireDomain();
+    unit.fullIntegral = unit.incrementalIntegral;
+    unit.accepeted = { { 0, 0, 0 } };
+    unit.rejected = { { 0, 0, 0 } };
+    unit.energyValue = integrator.energyIntegral();
+    unit.constraintValue = integrator.constraintIntegrals();
+    unit.boundaryConditionValue = integrator.boundaryConditionIntegral();
+
+    ret.push_back( unit );
 
     RealType beta = schedule( 0, cooling );
 
@@ -87,14 +96,19 @@ annealingMetrics annealSurface( RNGClass &rng,
 
         if ( accept ) {
             surface.commit( sampled, proposal );
-            ret.integrals.push_back( ret.integrals.back() + delta );
-            ret.accepeted[ move ]++;
+            unit.incrementalIntegral = unit.incrementalIntegral + delta;
+            unit.accepeted[ move ]++;
         } else {
-            ret.rejected[ move ]++;
+            unit.rejected[ move ]++;
         }
 
-        if ( i % 1000 == 0 ) {
-            std::fprintf( stderr, "Done with iteration %lu out of %lu, accumulated integral %f, real integral %f\n", i, n, ret.integrals.back(), integrator.integrateEntireDomain() );
+        if ( i % METRICS_SAMPLING_FREQ == 0 ) {
+            unit.fullIntegral = unit.incrementalIntegral;
+            unit.energyValue = integrator.energyIntegral();
+            unit.constraintValue = integrator.constraintIntegrals();
+            unit.boundaryConditionValue = integrator.boundaryConditionIntegral();
+            ret.push_back( unit );
+            std::fprintf( stderr, "Done with iteration %lu out of %lu\n", i, n );
         }
     }
 

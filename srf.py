@@ -77,12 +77,19 @@ for i in range( 64 ):
 srf.setBoundary( polyline )
 srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setPoissonDiskSampling( libSrf.MeshType.Integration, 0.1, 40 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Integration, 0.4, 40 )
 srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.05, maxAttempts = 40 )
 
 srf.prepare( maxQuadTreeDepth = 4 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 100_000, 600_000, schedule.address )
+srf.setBoundaryConditionLambda( 1.0 )
+
+assert energy.address is not None
+srf.setEnergy( energy.address )
+
+assert schedule.address is not None
+metrics = srf.anneal( schedule.address, 10_000, 10_000 )
+
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );
@@ -108,6 +115,4 @@ srf.render( "output/output_ang1.ppm", trans, -1.0, False )
 srf.render( "output/output_ang1_wire.ppm", trans, 1.0, False )
 convert_ppm_to_png( "output" )
 
-plot_integrals( integrals, "output/integrals.png" )
-print( "Rejected Metrics: " + str( rejected ) )
-print( "Accepted Metrics: " + str( accepted ) )
+print( metrics[ 0 ].fullIntegral )

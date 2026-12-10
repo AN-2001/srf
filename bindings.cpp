@@ -63,6 +63,7 @@ class LibSrfClass
             } adaptiveConfig;
         };
     } integrationSamplingConfig, renderingSamplingConfig;
+    IntegratorConfig integratorConfig;
 
     private:
         void buildMesh()
@@ -175,22 +176,19 @@ class LibSrfClass
             std::cerr << LOG_TAG "Built mesh.\n";
         }
 
-        std::tuple< std::vector< RealType >, std::array< int, 3 >, std::array< int, 3 > >
-            anneal( EnergyFunctionType energy, std::size_t burnIn, std::size_t cooling, AnnealingScheduleType schedule )
+        std::vector< annealingMetricsUnit >
+            anneal( AnnealingScheduleType schedule, std::size_t burnIn, std::size_t cooling )
         {
             ThreadPool< NUM_THREADS > threadPool;
             QuadratureUnitsClass units( integrationMesh );
             SurfaceClass srf( rng, units.getFlatPoints(), quadTree, threadPool );
-            IntegratorClass integrator( units, energy, threadPool );
+            IntegratorClass integrator( units, integratorConfig, threadPool );
             auto ret = annealSurface( rng, srf, integrator, burnIn, cooling, schedule );
-
             for ( std::size_t i = 0; i < renderingMesh.vertices.size(); ++i )
                 renderingMesh.vertices[ i ].z = srf( renderingMesh.vertices[ i ].xy() ).val;
-
             std::cerr << LOG_TAG "Annealed surface.\n";
             srf.printStates();
-
-            return { ret.integrals, ret.accepeted, ret.rejected };
+            return ret;
         }
 
         void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )
@@ -275,6 +273,21 @@ class LibSrfClass
                 renderingSamplingConfig.adaptiveConfig.rowsPerNode = rowsPerNode;
                 renderingSamplingConfig.adaptiveConfig.colsPerNode = colsPerNode;
             }
+        }
+
+        void setEnergy( EnergyFunctionType energy )
+        {
+            integratorConfig.energy = energy;
+        }
+
+        void addConstraint( RealType lambda, EnergyFunctionType constraint )
+        {
+            integratorConfig.constraints.emplace_back( lambda, constraint );
+        }
+
+        void setBoundaryConditionLambda( RealType lambda )
+        {
+            integratorConfig.boundaryConditionLambda = lambda;
         }
 
 };
@@ -423,24 +436,19 @@ PYBIND11_MODULE( libSrf, m ) {
             "anneal",
                 [](
                     LibSrfClass &self,
-                    std::uintptr_t energyFunction,
+                    std::uintptr_t schedule,
                     std::size_t burnIn,
-                    std::size_t cooling,
-                    std::uintptr_t schedule
+                    std::size_t cooling
                   ) {
-                    auto energyFunc = reinterpret_cast<EnergyFunctionType>(
-                            energyFunction
-                            );
                     auto scheduleFunc = reinterpret_cast<AnnealingScheduleType>(
                             schedule
                             );
-                    return self.anneal( energyFunc, burnIn, cooling, scheduleFunc );
+                    return self.anneal( scheduleFunc, burnIn, cooling );
                 },
             "Anneal the surface to minimize surface area",
-            py::arg( "energyFunction" ),
+            py::arg( "scheduleFunction" ),
             py::arg( "burnIn" ),
             py::arg( "cooling" ),
-            py::arg( "scheduleFunction" ),
             py::call_guard<py::gil_scoped_release>() /* Release the GIL while annealing! */
         )
         .def( 
@@ -449,7 +457,33 @@ PYBIND11_MODULE( libSrf, m ) {
             "Sets the meshing mode to adaptive sampling",
             py::arg( "meshType" ),
             py::arg( "rowsPerNode" ),
-            py::arg( "colsPerNode" ) );
+            py::arg( "colsPerNode" ) )
+        .def("setEnergy",
+         [](LibSrfClass& self, std::uintptr_t energyPtr)
+         {
+             self.setEnergy(
+                 reinterpret_cast<EnergyFunctionType>( energyPtr )
+             );
+         },
+         "Sets the energy function",
+         py::arg( "energy" ) )
+    .def("addConstraint",
+         [](LibSrfClass& self,
+            RealType lambda,
+            std::uintptr_t constraintPtr)
+         {
+             self.addConstraint(
+                 lambda,
+                 reinterpret_cast<EnergyFunctionType>( constraintPtr )
+             );
+         },
+         "Adds a constraint to the optimizer",
+         py::arg( "lambda" ),
+         py::arg( "constraint" ) )
+    .def("setBoundaryConditionLambda",
+         &LibSrfClass::setBoundaryConditionLambda,
+         "Specefies the boundary condition lambda",
+         py::arg( "lambda" ));
 
     py::enum_<LibSrfClass::MeshType>(m, "MeshType")
     .value("Integration", LibSrfClass::MeshType::Integration)
@@ -472,4 +506,21 @@ PYBIND11_MODULE( libSrf, m ) {
     m.def("MatTranslate", &MatTranslate);
     m.def("MatTranspose", &MatTranspose);
     m.def( "RGB", &ColorStruct::RGB );
+
+    py::class_<annealingMetricsUnit>(m, "AnnealingMetricsUnit")
+    .def(py::init<>())
+    .def_readwrite("incrementalIntegral",
+                   &annealingMetricsUnit::incrementalIntegral)
+    .def_readwrite("fullIntegral",
+                   &annealingMetricsUnit::fullIntegral)
+    .def_readwrite("accepted",
+                   &annealingMetricsUnit::accepeted)
+    .def_readwrite("rejected",
+                   &annealingMetricsUnit::rejected)
+    .def_readwrite("energyValue",
+                   &annealingMetricsUnit::energyValue)
+    .def_readwrite("constraintValue",
+                   &annealingMetricsUnit::constraintValue)
+    .def_readwrite("boundaryConditionValue",
+                   &annealingMetricsUnit::boundaryConditionValue);
 }

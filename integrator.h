@@ -26,11 +26,22 @@ using EnergyFunctionType = RealType (*)(
     RealType Sxx, RealType Sxy, RealType Syx, RealType Syy
 );
 
+struct ConstraintStruct {
+    RealType lambda;
+    EnergyFunctionType constraint;
+};
+
+struct IntegratorConfig {
+    EnergyFunctionType energy;
+    RealType boundaryConditionLambda;
+    std::vector< ConstraintStruct > constraints;
+};
+
 class IntegratorClass
 {
     private:
         TriangleBVH bvh;
-        EnergyFunctionType energy;
+        IntegratorConfig &config;
         ThreadPool< NUM_THREADS > &threadPool;
 
         QuadratureUnitsClass::NestedPointView points;
@@ -39,10 +50,10 @@ class IntegratorClass
 
     public:
         IntegratorClass( QuadratureUnitsClass &units,
-                         EnergyFunctionType energy,
+                         IntegratorConfig &config,
                          ThreadPool< NUM_THREADS > &pool )
             : bvh( units.getAABBs(), units.getCentroids() ),
-              energy( energy ),
+              config( config ),
               threadPool( pool ),
               points( units.getNestedPoints() ),
               measures( units.getMeasures() ),
@@ -53,4 +64,8 @@ class IntegratorClass
         [[nodiscard]] RealType integrateDeltaGivenDomain( const CircleType &c1, const CircleType &c2,
                                             const MarkovStateComponent &curr,
                                             const MarkovStateComponent &proposed ) const;
+
+        [[nodiscard]] RealType energyIntegral() const;
+        [[nodiscard]] std::vector< RealType > constraintIntegrals() const;
+        [[nodiscard]] RealType boundaryConditionIntegral() const;
 };

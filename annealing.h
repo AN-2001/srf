@@ -22,13 +22,17 @@ using AnnealingScheduleType = RealType (*)(
         int totalIterations
 );
 
-struct annealingMetrics {
-    std::vector< RealType > integrals = {};
+struct annealingMetricsUnit {
+    RealType incrementalIntegral;
+    RealType fullIntegral;
     std::array< int, 3 > accepeted = { 0, 0, 0 };
     std::array< int, 3 > rejected = { 0, 0, 0 };
+    RealType energyValue;
+    std::vector< RealType > constraintValue;
+    RealType boundaryConditionValue;
 };
 
-annealingMetrics annealSurface( RNGClass &rng,
+std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
                     SurfaceClass &surface,
                     const IntegratorClass &integrator,
                     std::size_t burnIn,
