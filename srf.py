@@ -56,13 +56,12 @@ def convert_ppm_to_png( input_dir ):
 
 @numba.cfunc( energySignature )
 def energy( x, y, S, Sx, Sy, Sxx, Sxy, Syx, Syy ):
-    f = 3.0 * math.sin( ( x**2 + y**2 ) * 3.0 )
-    return ( S - f ) **2
+    return math.sqrt( 1 + Sx*Sx + Sy * Sy )
 
 @numba.cfunc( scheduleSignature )
 def schedule( currIter, totalIter ):
     t = currIter / float( totalIter )
-    beta = 0.1 * ( 1 - t ) + 50 * t
+    beta = 0.1 * ( 1 - t ) + 100 * t
     return beta
 
 srf = libSrf.LibSrfClass()
@@ -73,15 +72,17 @@ hole = []
 for i in range( 64 ):
     t = ( i / 64.0 )
     polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ),  2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
+    hole.append( ( 1.0 * math.cos( t * math.pi * 2 ),  1.0 * math.sin( t * math.pi * 2 ), 3.0 ) ) 
 
 srf.setBoundary( polyline )
+srf.addHole( hole, ( 0.0, 0.0 ) )
 
-srf.setAdaptiveSampling( libSrf.MeshType.Integration, rowsPerNode = 2, colsPerNode = 2 )
-srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.1, maxAttempts = 40 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Integration, 0.1, 40 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.05, maxAttempts = 40 )
 
-srf.prepare( maxQuadTreeDepth = 0 )
+srf.prepare( maxQuadTreeDepth = 4 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 10, 10, schedule.address )
+integrals, accepted, rejected = srf.anneal( energy.address, 100_000, 600_000, schedule.address )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

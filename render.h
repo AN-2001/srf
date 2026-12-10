@@ -216,8 +216,8 @@ void drawQuad( const RenderQuadStruct &quad,
         .cols = { quad.cols[ 2 ], quad.cols[ 3 ], quad.cols[ 0 ] }
     };
 
-    drawTriangle( tri0, imgView, -1, false );
-    drawTriangle( tri1, imgView, -1, false );
+    drawTriangle( tri0, imgView, -1, true );
+    drawTriangle( tri1, imgView, -1, true );
 }
 
 

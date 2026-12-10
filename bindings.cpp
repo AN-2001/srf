@@ -12,6 +12,7 @@
 #include "curve.h"
 #include "defs.h"
 #include "geom.h"
+#include "heightGradient.h"
 #include "integrator.h"
 #include "mesh.h"
 #include "ppm.h"
@@ -194,11 +195,13 @@ class LibSrfClass
 
         void render( const std::string &file, const MatType &transform, RealType strokeColour = -1, bool drawQuadTree = false )
         {
-            PpmImgClass< 600, 800 > img;
+            PpmImgClass< IMG_HEIGHT, IMG_WIDTH > img;
 
             AABB3DType AABB = computeAABB( renderingMesh );
 
             Point3DType centre = AABB[ 0 ] + ( AABB[ 1 ] - AABB[ 0 ] ) * 0.5; 
+
+            HeightGradient< IMG_HEIGHT, IMG_WIDTH > gradient( AABB[ 0 ].z, AABB[ 1 ].z );
 
             auto normalize =
                 MatTranslate( { -centre.x, -centre.y, -centre.z } );
@@ -222,6 +225,8 @@ class LibSrfClass
             }
             if ( drawQuadTree )
                 quadTree.render( img.getView(), finalTransform );
+            gradient.render( img.getView() );
+
             std::ofstream output( file );
             output << img;
         }
