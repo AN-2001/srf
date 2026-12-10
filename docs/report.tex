@@ -1,0 +1,272 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\pgfplotsset{compat=1.18}
+\newcommand{\figRef}[1]{(figure\space\ref{#1})}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{ Simulated Annealing for Functional Optimization }
+\author{ Abed Naa'ran }
+\date{ \today }
+
+\begin{document}
+
+
+\maketitle
+
+\section{Introduction}
+Simulated Annealing is a Markov Chain Monte Carlo optimization method that uses the Metropolis algorithm to 
+sample from the Boltzmann distribution. It achieves "annealing" by introducing a temperature knob that follows some predetermined 
+annealing schedule. With this approach in hand, an optimizer can stochastically get the opportunity to escape local minima and continue on converging
+towards a global minimum. A big downside to this approach is that it falls into the "galactic" category of algorithm,
+under appropriate assumptions and a sufficiently slow annealing schedule, simulated annealing is theoretically guaranteed to converge to a global optimum, although the required runtime can be impractical. However, it can still prove to be useful 
+when the optimization parameter space is too high dimensional and there is a well understood tolerance for convergence error.\newline
+In this report, we present an algorithm for solving functional equations that are represented by global integration over a provided domain. The functionals we support are of the form
+$$
+    \mathcal{F}( S ) = \int_{D} E( x, y, S, S_x, S_y, S_{xx}, S_{xy}, S_{yx}, S_{yy} )  dxdy
+$$
+Under a set of user provided constraints of the form
+$$
+    \mathcal{C}_i( S ) = \int_{D} C_i( x, y, S, S_x, S_y, S_{xx}, S_{xy}, S_{yx}, S_{yy} ) dxdy
+$$
+
+Where $S$ is a surface of two variables paramterized as $S(x,y)$ and the domain $D$ is user provided. All quantities involving $S$ denote evaluations of the surface, its gradient, and its Hessian at the point $(x,y)$, note that $S_{xy}$ and $S_{yx}$ are guaranteed to be equal but they're listed for completeness.
+The goal of the approach is to minimize $\mathcal{F}(S)$ under constraints $\mathcal{C}_i(S)=c_i$.\newline
+We will present a simulated annealing approach to attacking the problem, and will discuss our parameter space representation, how we converged on it, and 
+all the optimizations that we have performed to battle the inherent computational weakness of simulated annealing. Additionally we will perform some empirical experiments to attempt to answer
+some questions about the nature of our algorithm and how it behaves under different scenarios. Finally to conclude we will reflect on our failed attempts and bottlenecks that we ran into before we reached the final formulation, and we will discuss some possible future works.
+\section{Methods}
+To discuss the algorithm we first begin by discussing our parameter space representation, we will begin by discussing domain representation, then follow up with surface representation, and finally we'll
+provide some psuedo-code to show the algorithm as a whole.
+\subsection{Representation}
+\subsubsection{Domain Representation}
+Domains are provided by the user via polygonal boundary curves, a polyline boundary is provided with additional polylines inside the domain representing holes in our polygonal domain $D$.
+Since $D \subset \mathbb{R}^2$ a boundary is not sufficient, we need a way to fill in those boundaries in order to obtain a fully polygonal domain. For that end, Delaunay Triangulation was used to fill in the domain. An example of a triangulation can be seen in 
+\figRef{fig:delaunay_demo}, Delaunay Triangulation was used since it produces triangulations that maximize the minimal angle of the triangles. This reduces the possibility of having degenerate triangles. A triangulation algorithm requires a set of sample points inside 
+the domain, to obtain those points we used Poisson Disk Sampling which is a random sampling algorithm that takes in as input a radius $r$, with that radius in hand the algorithm samples a domain while guaranteeing that the minimal distance between 
+two points is greater than $r$. That way we get a distribution of points without bad concentrations( which generally cause Delaunay Triangulation to produce bad results ). The result of our Poisson Point sampling can be 
+seen in \figRef{fig:delaunay_demo} as well. We also implemented two other sampling algorithms, one is a naive uniform hexagonal grid sampling, and another utilizes a quad tree data structure in order to concentrate samples around the boundary the result of that sampling algorithm can be seen in \figRef{fig:delaunay_demo_quad_tree}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/triangulation.png}
+    \caption{Delaunay triangulation of a square domain with two holes inside it, sample points are generated via Poisson Disk Sampling. }
+    \label{fig:delaunay_demo}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/quad_tree_sampling.png}
+    \caption{Delaunay triangulation of a circular domain with a single hole inside it, sample points are generated via quad tree sampling.}
+    \label{fig:delaunay_demo_quad_tree}
+\end{figure}
+
+A standard Delaunay triangulation wouldn't respect the boundary and hole edges, for that end we used Constrained Delaunay Triangulation as provided by the 
+\texttt{Triangle} library written by Shewchuck Et Al.\newline
+Our choice of domain representation is standard, but we should note that different sampling strategies were implemented with the goal of testing how different approaches affect our optimization 
+pipeline, this will be covered in the experiments section.
+
+\subsubsection{Surface Representation}
+Taking inspiration from Finite Element Methods, we represented our surfaces as a finite sum of basis functions. However, our choice of basis functions is a bit
+unconventional in the Finite Element sense. We represent our surface as a sum of functions
+$$
+    S(x,y) = \sum_{n=1}^N c_n \Phi_n( x, y )
+$$
+Where each $\Phi_n$ is a Gaussian bump given by
+$$
+    \Phi_n( x, y ) = e^{ -\frac{( x - \mu^{n}_{_x} )^2 + ( y - \mu^{n}_{y} )^2}{ 2 \cdot \sigma_n^2 } }
+$$
+Where $\mu^n$, $\sigma_n$ are our n-th mean and standard deviations, and the x,y subscripts denote the x and y components of $\mu^n$.
+And unlike FEM we don't provide a predetermined carefully chosen basis functions, instead we let the optimizer decide based on its exploration of the parameter space. Meaning that $\mu^n$ and $\sigma_n$ are also optimization parameters!\newline
+As a result of our choice our optimizer has $N \times 4$ degrees of freedom, and our Markov Chain state can be represented by
+$$
+    \begin{bmatrix}
+        c_1 & c_2 & \cdots & c_N \\
+        \mu^1_x & \mu^2_x & \cdots & \mu^N_x \\
+        \mu^1_y & \mu^2_y & \cdots & \mu^N_y \\
+        \sigma_1 & \sigma_2 & \cdots & \sigma_N \\
+    \end{bmatrix}
+$$
+We chose Gaussians for the following reasons:
+\begin{itemize}
+    \item{ Effectively compact supports, although Gaussians have infinite supports they quickly vanish, we took advantage of this property to truncate our Gaussians after they reach a preconfigured $\epsilon$ }.
+    \item{ Gaussains are $C^{\infty}$, this is useful since our goal functions depend on good differential behavior. }
+    \item{ The parameters are easy to build annealing proposals from, we will get back to this in the next section. }
+\end{itemize}
+Other basis functions weren't used because they're built for different goals in mind: Splines and NURBS are built with ease of human editing in mind, 
+a simulated annealing process would quickly run into dependencies if it tried to use them. And FEM basis functions are built to satisfy certain functional space properties that makes solving via linear algebra/ODE computationally simple. We're doing none
+of that in this algorithm, instead we required something that an annealer can easily traverse without running into degenerate cases. Other basis functions such as Wendland Functions were explored for a bit, but we ultimately chose Gaussians since 
+they're very easy to work with.
+\subsubsection{Annealing Proposals}
+Given our basis function representation, annealing proposals arise naturally. For each annealing step the annealer randomly decides between three moves: change $\mu$, change coefficient, and change $\sigma$. Once a move is determined
+a basis function is picked via a uniform random distribution and the proposal is applied on it.\newline
+The only tricky part is guaranteeing that transition probabilities remain symmetric for that end we placed the following constraints:
+\begin{itemize}
+    \item{ $\mu$ changes follow periodic boundary conditions. }
+    \item{ $\sigma$ changes follow reflective boundary conditions, there is a minimal $\sigma>0$ such that if a proposal goes below it that proposal gets reflected around. This also prevents $\sigma$ from getting too close to $0$( which would result in numerical issues! ). }
+    \item{ Coefficient moves are largely unconstrained, any coefficient is viable. }
+\end{itemize}
+With this topology in mind, one can see that a transition in our Markov Chain is symmetric, provided we use uniform distributions all along( which is the case ).
+To see that fact note that periodic boundary conditions are implemented via a \texttt{mod} function, in which case we get a isomorphisms between $[0,1]/(0 \sim 1)$ and $S^1$, and for reflective boundary conditions we only reflect along one boundary, which is a simple
+affine transformations with absolute derivative 1. Both of transformations would preserve the probability density of our proposals, which is chosen to be symmetric to begin with.
+Putting it all together, the probability of a certain move happening is 
+$$
+    P( \text{move type i}, \text{basis j} ) = \frac{ 1 }{ 3 N }, \quad i \in \{ 0, 1, 2 \} \quad j \in [N]
+$$
+Once a move type and basis is determined we do the following:\newline
+For $\mu$ changes, we sample uniformly from the unit disk, perform the move then apply the periodic boundary conditions.\newline
+For $\sigma$ changes, we sample from $U[-1, 1]$ apply the move and apply the reflective boundary conditions.\newline
+For coefficient changes, we sample from $U[-1,1]$ and simply apply the move.\newline
+The probability density remains symmetric, as such our Metropolis-Hastings acceptance probability is
+$$
+    p(accept) = \min( 1, e^{ - \beta (\mathcal{F}( proposal ) - \mathcal{F}( current )) } )
+$$
+Where $\beta$ is the reciprocal of the temperature.
+Additionally due to the explanation above we have
+$$
+    T( Proposal | State ) = T( State | Proposal )
+$$
+Which is why the Hastings correction is not used.
+\subsection{Pseudo code}
+Once we narrowed down on the representation and established the Metropolis walk, we came up with the following standard annealing process:
+\begin{algorithm}[H]
+\caption{Surface Simulated Annealing}
+\label{alg:surface_annealing}
+\begin{algorithmic}[1]
+
+\Require Surface $S$, integrator $\mathcal{I}$, burn-in $B$
+\Require Cooling iterations $C$, annealing schedule $\beta(k)$
+\Require Random number generator
+
+\State Scramble $S$
+\State $I \gets \mathcal{I}(S)$
+\State $n \gets B+C$
+
+\For{$i = 0$ to $n$}
+
+    \If{$i \geq B$}
+        \State $\beta \gets \beta(i-B)$
+    \EndIf
+
+    \State $s \gets$ Uniformly sample a component of $S$
+    \State $s' \gets s$
+
+    \State $m \gets$ Uniformly sample a move type
+
+    \If{$m = \text{MOVE\_MU}$}
+        \State Sample displacement $r$ uniformly from the unit disk
+        \State $s'.\mu \gets$ Apply boundary conditions to $s.\mu+r$
+
+    \ElsIf{$m = \text{MOVE\_COEFFICIENT}$}
+        \State $s'.c \gets s.c + U(-1,1)$
+
+    \Else
+        \State $s'.\sigma \gets s.\sigma + U(-1,1)$
+        \State $s'.\sigma \gets$ Reflect$(s'.\sigma,\sigma_{\min})$
+    \EndIf
+
+    \State Update the influence region of $s'$
+
+    \State $\Delta \gets \mathcal{I}_{\mathrm{local}}(s,s')$
+
+    \If{$\Delta \leq 0$ or $U(0,1)<e^{-\beta\Delta}$}
+        \State Commit $s'$ to $S$
+        \State $I \gets I+\Delta$
+    \EndIf
+
+\EndFor
+
+\State \Return $S$
+
+\end{algorithmic}
+\end{algorithm}
+As one can see in algorithm \ref{alg:surface_annealing} an "integrator" is used, and "influence region", "local integration" are mentioned. Those are merely part of our optimization technique 
+which we'll discuss in the next section!
+\subsection{Optimization}
+A naive implementation of (Algorithm \ref{alg:surface_annealing}) would prove to be impractical time-wise, as such a number of optimization techniques were employed. Some of which 
+took advantage of our representation, and others were machine level optimizations.\newline
+To begin with the former, our choice of basis functions have effectively compact support, to make that statement rigorous notice that a Gaussian has the following property:
+$\forall \epsilon > 0$ $\exists r > 0$ such that $c \cdot e^{\frac{-r^2}{2\sigma^2}}<\epsilon$ that radius can be found simply by solving
+$$
+\begin{aligned}
+    |c| \cdot e^{\frac{-r^2}{2\sigma^2}} &= \epsilon \\
+    e^{\frac{-r^2}{2\sigma^2}} &= \frac{\epsilon}{c} \\
+    \frac{-r^2}{2\sigma^2} &= log( \frac{\epsilon}{|c|} ) \\
+    -r^2 &= 2\sigma^2 log( \frac{\epsilon}{|c|} ) \\
+    r^2 &= -2\sigma^2 log( \frac{\epsilon}{|c|} ) \\
+    \boxed{r = \sqrt{-2\sigma^2 log( \frac{\epsilon}{|c|} )} }
+\end{aligned}
+$$
+We call the resulting radius our "radius of influence" and the radius along with $\mu$ defines an "influence circle" or "influence region". For our approach we used $\epsilon=1e-8$ and a smaller
+choice of $\epsilon$ would result in less accuracy and more visible discontinuities. Note that if $|c|<\epsilon$ then we consider that this basis function has no influence on the surface. \newline
+Influence regions are useful since our annealing proposals are local, we modify a single basis function at a time. We can exploit that locality to accelerate our integration!
+Instead of computing the integral over the entire domain after a proposal is made, we confine our integration to the union of the influence region of the modified basis function before and after the proposal. One can see that this is true by noting that 
+every point outside of that union doesn't change. A downside to this is that we do incremental integration which can suffer from numerical drift, we will get back to this in our experiments section.\newline
+Another fact to exploit is the fact that our triangulation is constant throughout the optimization phase, we never modify the triangulated mesh. This can be exploited in the following way: First 
+of all, numerical integration was performed using 7-point Gaussian Quadrature, to accelerate things, the quadrature points were precomputed before we begin the annealing phase and they were cached inside a "QuadratureUnits" structure.
+Additionally, since all our integrations are confined to a union of two influence regions, a spatial acceleration data structure was used. Namely a "bounded volume hierarchy" or BVH for short. Two BVHs were used, one that stored triangles and one that stored quadrature points.
+The former was used during integration, once the influence regions were determined we look up the correct triangles using the triangle BVH, this reduces our look up time from $\mathcal{O}(n)$ to $\mathcal{O}(log(n) + k )$ where $k$ is the number of resulting triangles.\newline
+Additionally, since we're only interested in quadrature points, the surface was only sampled there! Once a proposal is accepted the quadrature point BVH is used to quickly find the relevant points and their values get incrementally updated as well.
+With these optimizations we achieve $\mathcal{O}(log(n) + p + q )$ complexity per annealing step where $p$ is the number of relevant quadrature points and $q$ is the number of relevant triangles.
+Keep in mind since there are 7 points per triangle we have $p=\mathcal{O}(q)$.\newline
+To further optimize the hot loop, machine level optimizations were performed. To begin, \texttt{C++} was used as the computational backbone while \texttt{Python} was used as the visualization and orchestration layer, the interoperability was achieved using the \texttt{PyBind11} library.
+One of which is multi-threading, a persistent thread pool is started before optimization begins( in our implementation we used 4 threads),
+once we integrate or sample the surface, the work gets divided between the 4 threads equally. Additionally, careful attention was given to the memory they work with in order to completely prevent "false sharing", which is a phenomenon that arises when threads use memory that's too close spatially.
+Additionally, all our structures were organized in a CPU cache friendly way in order to optimize memory reads and writes, and no allocations were performed in the hot loop.\newline
+These choices of optimizations resulted in an optimizer that can handle hundreds of thousands of basis functions, with relatively high resolution triangles, in about 10-20 mins. Further results will be shown in the experiments section.
+\subsection{A note on error}
+Our approach introduces error in many ways:
+\begin{itemize}
+    \item{ Using a finite set of basis functions results in approximation error. }
+    \item{ Truncating Gaussians also results in approximation error. }
+    \item{ Gaussian Quadrature introduces approximation error, we're not working with polynomial basis functions, Gaussian basis function would suffer from approximation error no matter what Gaussian Quadrature scheme we pick. }
+    \item{ Incremental integration and incremental surface sampling result in numerical error. }
+\end{itemize}
+The first two types of error can be handled by simply modifying our choice of $\epsilon$ or the number of basis functions, the third source of error can be handled by increasing the number of quadrature points per triangle. And the last depends on numerical tricks that we chose not to go into. Instead we opted to 
+graph our incremental calculations against the "real" results in order to prove that the error doesn't go out of hand.
+\subsection{Constraints and Boundary Conditions}
+Boundary conditions( the heights of the input polyline curves ) and constraints were handled using a penalty method. We effectively take our functional $\mathcal{F}$ and define a new "goal" functional as such
+$$
+    \mathcal{L}(S) = \mathcal{F}(S) + \sum_{n=1}^K \lambda_n ( \mathcal{C_n}(S) - C_n )^2 + \lambda \int_{\partial D}( S( c( s ) ) - h(s) )^2 ds
+$$
+Where $h$ is the height function of the boundary at point $(x,y)$, and $c$ is the boundary curve paramterization. this means we only support Dirichlet style boundary conditions, which is sufficient for our use cases.\newline
+The optimizer takes $\mathcal{L}$ as input and optimizes it, the choices of $\lambda$ and $\lambda_1, \lambda_2, \cdots, \lambda_n$ are user provided and remain constant throughout the annealing process.
+While this approach does not guarantee that the constraints or even boundary conditions are satisfied, our experimental results showed that we get surprisingly close to them assuming we pick reasonable input boundaries and input functionals. In the experiments section we will show
+how well the algorithm satisfies these boundaries and how the choices of lambdas affect the results. Additionally, our algorithm was adapted so that we are able to perform line integrals, for that 7 point Gaussian Quadrature was used( the choice of 7 was made to keep the implementation consistent and simple in regards to Triangle Quadrature) 
+and the boundary line segments were included in our triangle BVH, that way integration is able to take both triangles and lines into account.
+
+\section{Experiments}
+In this section we'll discuss some experiments that we've performed to study the behavior of our approach. We will attempt to answer the following questions:
+\begin{itemize}
+    \item{ How does the choice of sampling algorithm change the behavior? How does sampling resolution affect approximation error?}
+    \item{ Does guiding the algorithm to distribute basis functions around certain parts allow us to converge to a result faster? }
+    \item{ How well does the approach satisfy constraints? What kind of configurations don't behave well? }
+    \item{ How does the choice of our lambdas help/hinder constraint satisfaction? }
+    \item{ How much can we push the approach in terms of computation? }
+    \item{ How well does our incremental integration scheme fare against fully recomputing the integral during each annealing step? }
+\end{itemize}
+We will attempt to answer every question and support them with plots and figures.
+
+\section{Conclusion and Reflection}
+\section{Future Works}
+\section{References}
+\end{document}
