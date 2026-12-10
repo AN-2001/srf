@@ -65,23 +65,23 @@ def schedule( currIter, totalIter ):
     beta = 0.1 * ( 1 - t ) + 50 * t
     return beta
 
-srf = libSrf.LibSrfClass( seed = 782001 )
+srf = libSrf.LibSrfClass()
 
 polyline = []
 hole = []
 
-for i in range( 32 ):
-    t = ( i / 32.0 )
+for i in range( 64 ):
+    t = ( i / 64.0 )
     polyline.append( ( 2.0 * math.cos( t * math.pi * 2 ),  2.0 * math.sin( t * math.pi * 2 ), 0.0 ) ) 
 
 srf.setBoundary( polyline )
 
 srf.setAdaptiveSampling( libSrf.MeshType.Integration, rowsPerNode = 2, colsPerNode = 2 )
-srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.01, maxAttempts = 40 )
+srf.setPoissonDiskSampling( libSrf.MeshType.Rendering, maxDist = 0.1, maxAttempts = 40 )
 
-srf.prepare( maxQuadTreeDepth = 3 )
+srf.prepare( maxQuadTreeDepth = 0 )
 
-integrals, accepted, rejected = srf.anneal( energy.address, 100_000, 400_000, schedule.address )
+integrals, accepted, rejected = srf.anneal( energy.address, 10, 10, schedule.address )
 
 isoX = math.pi / 4.0;
 isoZ = -math.atan( 1.0 / math.sqrt( 2.0 ) );

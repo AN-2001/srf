@@ -18,6 +18,25 @@
 #include <cstdint>
 #include <mdspan>
 #include <ostream>
+#include <sstream>
+
+static constexpr unsigned FONT_ATLAS_WIDTH = 128;
+static constexpr unsigned FONT_ATLAS_HEIGHT = 64;
+static constexpr unsigned FONT_GYLPH_WIDTH = 5;
+static constexpr unsigned FONT_GYLPH_HEIGHT = 7;
+static constexpr unsigned FONT_VERTICAL_MARGIN = 1;
+static constexpr unsigned FONT_VERTICAL_GAP = 2;
+static constexpr unsigned FONT_HORIZONTAL_MARGIN = 1;
+static constexpr unsigned FONT_HORIZONTAL_GAP = 2;
+static constexpr unsigned FONT_GYLPS_PER_ROW = 18;
+static constexpr unsigned char fontData[] = {
+#embed "./assets/font.ppm"
+};
+
+static constexpr std::array< uint32_t, 2 > fontPalette = {
+    0x000000FF,
+    0xFFFFFFFF
+};
 
 static constexpr std::array< uint32_t, 7 > defaultPalette = {
     {
@@ -153,6 +172,41 @@ class PpmImgClass {
         std::span< const uint32_t > palette;
         std::array< PpmPixelStruct, width * height > grid;
     public:
+
+        /* Load a ppm from binary data. */
+        PpmImgClass( const unsigned char *data, std::size_t size )
+            : palette( defaultPalette )
+        {
+            std::string header(
+                    reinterpret_cast< const char* >( data ), size
+                    );
+
+            std::istringstream stream( header );
+
+            std::string magic;
+            unsigned w, h, maxVal;
+
+            stream >> magic >> w >> h >> maxVal;
+
+            if ( magic != "P6" || w != width ||
+                    h != height || maxVal != 255 )
+                throw std::runtime_error( "Invalid PPM." );
+
+            std::size_t offset = header.find( "255" ) + 3;
+
+            while ( std::isspace( data[ offset ] ) )
+                ++offset;
+
+            for ( std::size_t i = 0; i < width * height; ++i ) {
+                unsigned char r = data[ offset++ ];
+                unsigned char g = data[ offset++ ];
+                unsigned char b = data[ offset++ ];
+
+                grid[ i ].colour = ( r || g || b ) ? 1 : 0;
+                grid[ i ].depth = INFINITY;
+            }
+        }
+
         PpmImgClass() : palette( defaultPalette  )
         {
             for ( std::size_t i = 0; i < height * width ; ++i ) 
@@ -171,4 +225,52 @@ class PpmImgClass {
         }
 
         friend std::ostream &operator<< < height, width >( std::ostream &stream, PpmImgClass< height, width > &img );
+};
+
+struct UvCoordsStruct
+{
+    RealType uMin, uMax, vMin, vMax;
+};
+
+class FontAtlas {
+    private:
+        PpmImgClass<
+            FONT_ATLAS_HEIGHT,
+            FONT_ATLAS_WIDTH
+        > ppm;
+
+    public:
+        FontAtlas() : ppm( fontData, sizeof( fontData ) / sizeof( fontData[ 0 ] ) )
+        {
+            ppm.setPalette( fontPalette );
+        }
+
+
+
+        [[nodiscard]] UvCoordsStruct query( char c )
+        {
+            if (c < ' ' || c > '~')
+                return {0, 0, 0, 0};
+
+            unsigned index = static_cast<unsigned char>(c) - ' ';
+
+            unsigned x = FONT_HORIZONTAL_MARGIN +
+                (index % FONT_GYLPS_PER_ROW) *
+                (FONT_GYLPH_WIDTH + FONT_HORIZONTAL_GAP);
+
+            unsigned y = FONT_VERTICAL_MARGIN +
+                (index / FONT_GYLPS_PER_ROW) *
+                (FONT_GYLPH_HEIGHT + FONT_VERTICAL_GAP);
+
+            return {
+                (static_cast<RealType>(x) + 0.5) / FONT_ATLAS_WIDTH,
+                (static_cast<RealType>(x + FONT_GYLPH_WIDTH) - 0.5) / FONT_ATLAS_WIDTH,
+                (static_cast<RealType>(y) + 0.5) / FONT_ATLAS_HEIGHT,
+                (static_cast<RealType>(y + FONT_GYLPH_HEIGHT) - 0.5) / FONT_ATLAS_HEIGHT
+            };
+        }
+        auto getView() noexcept
+        {
+            return ppm.getView();
+        }
 };
