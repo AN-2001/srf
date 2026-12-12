@@ -23,9 +23,11 @@ using AnnealingScheduleType = RealType (*)(
 );
 
 struct annealingMetricsUnit {
+    int iteration;
+    RealType beta;
     RealType incrementalIntegral;
     RealType fullIntegral;
-    std::array< int, 3 > accepeted = { 0, 0, 0 };
+    std::array< int, 3 > accepted = { 0, 0, 0 };
     std::array< int, 3 > rejected = { 0, 0, 0 };
     RealType energyValue;
     std::vector< RealType > constraintValue;

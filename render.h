@@ -19,7 +19,7 @@
 #include <generator>
 #include <mdspan>
 
-static constexpr RealType Z_OFFSET = 1;
+static constexpr RealType Z_OFFSET = 0.1;
 static FontAtlas atlas;
 
 struct RenderTriangleStruct {

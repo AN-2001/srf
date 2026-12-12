@@ -509,12 +509,16 @@ PYBIND11_MODULE( libSrf, m ) {
 
     py::class_<annealingMetricsUnit>(m, "AnnealingMetricsUnit")
     .def(py::init<>())
+    .def_readwrite("iteration",
+                   &annealingMetricsUnit::iteration)
+    .def_readwrite("beta",
+                   &annealingMetricsUnit::beta)
     .def_readwrite("incrementalIntegral",
                    &annealingMetricsUnit::incrementalIntegral)
     .def_readwrite("fullIntegral",
                    &annealingMetricsUnit::fullIntegral)
     .def_readwrite("accepted",
-                   &annealingMetricsUnit::accepeted)
+                   &annealingMetricsUnit::accepted)
     .def_readwrite("rejected",
                    &annealingMetricsUnit::rejected)
     .def_readwrite("energyValue",

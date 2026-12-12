@@ -19,5 +19,5 @@ static constexpr std::size_t NUM_THREADS = 4;
 static constexpr std::size_t QUADRATURE_POINTS_PER_UNIT = 7;
 static constexpr std::size_t IMG_WIDTH = 800;
 static constexpr std::size_t IMG_HEIGHT = 600;
-static constexpr std::size_t METRICS_SAMPLING_FREQ = 1000;
+static constexpr std::size_t METRICS_SAMPLING_FREQ = 100;
 constexpr std::size_t BVH_LEAF_SIZE = 4;

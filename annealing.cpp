@@ -21,10 +21,6 @@ static inline RealType wrap(
     RealType lower,
     RealType upper );
 
-static inline RealType reflect(
-    RealType value,
-    RealType lowest );
-
 std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
                     SurfaceClass &surface,
                     const IntegratorClass &integrator,
@@ -41,9 +37,11 @@ std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
     ret.reserve( n );
     annealingMetricsUnit unit;
 
+    unit.iteration = 0;
+    unit.beta = schedule( 0, cooling );
     unit.incrementalIntegral = integrator.integrateEntireDomain();
     unit.fullIntegral = unit.incrementalIntegral;
-    unit.accepeted = { { 0, 0, 0 } };
+    unit.accepted = { { 0, 0, 0 } };
     unit.rejected = { { 0, 0, 0 } };
     unit.energyValue = integrator.energyIntegral();
     unit.constraintValue = integrator.constraintIntegrals();
@@ -51,11 +49,9 @@ std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
 
     ret.push_back( unit );
 
-    RealType beta = schedule( 0, cooling );
-
     for ( std::size_t i = 0; i <= n; ++i ) {
         if ( i >= burnIn )
-            beta = schedule( i - burnIn, cooling );
+            unit.beta = schedule( i - burnIn, cooling );
 
         AABB2DType domain;
 
@@ -80,7 +76,7 @@ std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
                 break;
             case MOVE_SIGMA:
                 proposal.sigma += ( rng.uniformUnitIntervalSampler() - 0.5 ) * 2.0;
-                proposal.sigma = reflect( proposal.sigma, scaler * 0.1 );
+                proposal.sigma = wrap( proposal.sigma, scaler * 0.05, scaler * 200.0 );
                 break;
         }
 
@@ -92,16 +88,15 @@ std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
                           proposal );
 
         bool accept = delta <= 0 ||
-              rng.uniformUnitIntervalSampler() < std::exp(-beta * delta);
+              rng.uniformUnitIntervalSampler() < std::exp(-unit.beta * delta);
 
         if ( accept ) {
             surface.commit( sampled, proposal );
             unit.incrementalIntegral = unit.incrementalIntegral + delta;
-            unit.accepeted[ move ]++;
+            unit.accepted[ move ]++;
         } else {
             unit.rejected[ move ]++;
         }
-
         if ( i % METRICS_SAMPLING_FREQ == 0 ) {
             unit.fullIntegral = unit.incrementalIntegral;
             unit.energyValue = integrator.energyIntegral();
@@ -110,6 +105,7 @@ std::vector< annealingMetricsUnit > annealSurface( RNGClass &rng,
             ret.push_back( unit );
             std::fprintf( stderr, "Done with iteration %lu out of %lu\n", i, n );
         }
+        unit.iteration++;
     }
 
     return ret;
@@ -138,13 +134,4 @@ RealType wrap(
         x += range;
 
     return lower + x;
-}
-
-static inline RealType reflect(
-    RealType value,
-    RealType lowest )
-{
-    if ( value >= lowest )
-        return value;
-    return 2 * lowest - value;
 }
