@@ -8,6 +8,7 @@
 \usepackage{float}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
+\usepackage{rotating}
 \pgfplotsset{compat=1.18}
 \newcommand{\figRef}[1]{(figure\space\ref{#1})}
 
@@ -34,26 +35,28 @@
 \maketitle
 
 \section{Introduction}
-Simulated Annealing is a Markov Chain Monte Carlo optimization method that uses the Metropolis algorithm to 
-sample from the Boltzmann distribution. It achieves "annealing" by introducing a temperature knob that follows some predetermined 
-annealing schedule. With this approach in hand, an optimizer can stochastically get the opportunity to escape local minima and continue on converging
-towards a global minimum. A big downside to this approach is that it falls into the "galactic" category of algorithm,
-under appropriate assumptions and a sufficiently slow annealing schedule, simulated annealing is theoretically guaranteed to converge to a global optimum, although the required runtime can be impractical. However, it can still prove to be useful 
-when the optimization parameter space is too high dimensional and there is a well understood tolerance for convergence error.\newline
-In this report, we present an algorithm for solving functional equations that are represented by global integration over a provided domain. The functionals we support are of the form
+Functional optimization is a notoriously difficult problem, in which a functional is provided ( which can be thought of as a function over functions ) and the goal is to find the optimal function 
+that would optimize said functional. In this report we will attempt to tackle a class of functional optimization problems using Simulated annealing.
+This report is divided into the following sections, first we will formally define the problem, then we will discuss our methodology, starting with our representation, integration schemes, psuedo-code, and performance optimizations, after that we will perform a short series of empirical experiments to analyze the behavior of our algorithm. Finally we will finish with some conclusions and possible 
+future refinements.
+\section{Problem Statement}
+We approach the problem using simulated annealing, a stochastic optimization method based on the Metropolis-Hastings algorithm. At each iteration, a candidate solution is proposed and evaluated against the current state. Improvements are always accepted, while regressions are accepted with a probability determined by their energy difference and the current temperature. Gradually reducing the temperature decreases the likelihood of accepting worse solutions, allowing the optimizer to transition from exploration towards optimization.
+The effectiveness of this approach depends on the choice of state representation, proposal distribution, and annealing schedule. In particular, our proposal mechanism is designed to produce symmetric transition probabilities, allowing us to use the standard Metropolis acceptance rule without a Hastings correction.
+We formulate our problem as the minimization of an integral functional over a two-dimensional surface, subject to a collection of integral constraints. More precisely, our objective is to solve:
 $$
-    \mathcal{F}( S ) = \int_{D} E( x, y, S, S_x, S_y, S_{xx}, S_{xy}, S_{yx}, S_{yy} )  dxdy
+    \begin{aligned}
+        \underset{S}{\operatorname{argmin}} \quad & \mathcal{F}(S) \\
+        \text{subject to} \quad \\
+        & \mathcal{C}_1(S) = c_1, \\
+        & \mathcal{C}_2(S) = c_2, \\
+        & \vdots \\
+        & \mathcal{C}_n(S) = c_n.
+    \end{aligned}
 $$
-Under a set of user provided constraints of the form
-$$
-    \mathcal{C}_i( S ) = \int_{D} C_i( x, y, S, S_x, S_y, S_{xx}, S_{xy}, S_{yx}, S_{yy} ) dxdy
-$$
-
-Where $S$ is a surface of two variables paramterized as $S(x,y)$ and the domain $D$ is user provided. All quantities involving $S$ denote evaluations of the surface, its gradient, and its Hessian at the point $(x,y)$, note that $S_{xy}$ and $S_{yx}$ are guaranteed to be equal but they're listed for completeness.
-The goal of the approach is to minimize $\mathcal{F}(S)$ under constraints $\mathcal{C}_i(S)=c_i$.\newline
-We will present a simulated annealing approach to attacking the problem, and will discuss our parameter space representation, how we converged on it, and 
-all the optimizations that we have performed to battle the inherent computational weakness of simulated annealing. Additionally we will perform some empirical experiments to attempt to answer
-some questions about the nature of our algorithm and how it behaves under different scenarios. Finally to conclude we will reflect on our failed attempts and bottlenecks that we ran into before we reached the final formulation, and we will discuss some possible future works.
+Here, $S(x,y)$ is the unknown surface, $\mathcal{F}$ is the objective functional, and $\mathcal{C}_i$ are user-defined constraint functionals. Both the objective and constraints are expressed as integrals over a user-provided domain $D$, and may depend on the surface and its derivatives up to second order.
+The following sections describe how we represent the domain and surface, construct symmetric annealing proposals, and efficiently evaluate the resulting functionals.
+Note that under some assumptions one can show that Simulated Annealing is capable of performing global optimization, though such results are usually impractical and require an extremely slow annealing schedule. A big part of our approach attempts to lower the performance cost of annealing steps. In-fact, it should be stated that 
+the representation and the majority of the methodology was designed with a structure that can be exploited for performance optimization purposes.
 \section{Methods}
 To discuss the algorithm we first begin by discussing our parameter space representation, we will begin by discussing domain representation, then follow up with surface representation, and finally we'll
 provide some psuedo-code to show the algorithm as a whole.
@@ -122,19 +125,18 @@ a basis function is picked via a uniform random distribution and the proposal is
 The only tricky part is guaranteeing that transition probabilities remain symmetric for that end we placed the following constraints:
 \begin{itemize}
     \item{ $\mu$ changes follow periodic boundary conditions. }
-    \item{ $\sigma$ changes follow reflective boundary conditions, there is a minimal $\sigma>0$ such that if a proposal goes below it that proposal gets reflected around. This also prevents $\sigma$ from getting too close to $0$( which would result in numerical issues! ). }
+    \item{ $\sigma$ changes follow periodic boundary conditions. }
     \item{ Coefficient moves are largely unconstrained, any coefficient is viable. }
 \end{itemize}
 With this topology in mind, one can see that a transition in our Markov Chain is symmetric, provided we use uniform distributions all along( which is the case ).
-To see that fact note that periodic boundary conditions are implemented via a \texttt{mod} function, in which case we get a isomorphisms between $[0,1]/(0 \sim 1)$ and $S^1$, and for reflective boundary conditions we only reflect along one boundary, which is a simple
-affine transformations with absolute derivative 1. Both of transformations would preserve the probability density of our proposals, which is chosen to be symmetric to begin with.
+To see that fact note that periodic boundary conditions are implemented via a \texttt{mod} function, in which case we get a isomorphisms between $[0,1]/(0 \sim 1)$ and $S^1$.  Both of transformations would preserve the probability density of our proposals, which is chosen to be symmetric to begin with.
 Putting it all together, the probability of a certain move happening is 
 $$
     P( \text{move type i}, \text{basis j} ) = \frac{ 1 }{ 3 N }, \quad i \in \{ 0, 1, 2 \} \quad j \in [N]
 $$
 Once a move type and basis is determined we do the following:\newline
 For $\mu$ changes, we sample uniformly from the unit disk, perform the move then apply the periodic boundary conditions.\newline
-For $\sigma$ changes, we sample from $U[-1, 1]$ apply the move and apply the reflective boundary conditions.\newline
+For $\sigma$ changes, we sample from $U[-1, 1]$ apply the move and apply the periodic boundary conditions.\newline
 For coefficient changes, we sample from $U[-1,1]$ and simply apply the move.\newline
 The probability density remains symmetric, as such our Metropolis-Hastings acceptance probability is
 $$
@@ -146,6 +148,11 @@ $$
     T( Proposal | State ) = T( State | Proposal )
 $$
 Which is why the Hastings correction is not used.
+\subsubsection{Integration}
+Our functionals are all integral based, as such integration is a central piece of our optimization pipeline. Our implementation heavily utilizes 
+Guassian Quadrature for integration, this approach was chosen since we already have a good triangulation of our domain. A triangular Gaussian Quadrature scheme would 
+respect that triangulation and provide precise results for our integrals. We chose a 7-point Gaussian Quadrature, our choice of 7 was more or less arbitrary, all we cared about is that 
+we were able to capture integrals up to second derivatives, after trying 4-point Gaussian Quadrature we noted that energies that involve second derivatives did not behave well at all.
 \subsection{Pseudo code}
 Once we narrowed down on the representation and established the Metropolis walk, we came up with the following standard annealing process:
 \begin{algorithm}[H]
@@ -181,7 +188,7 @@ Once we narrowed down on the representation and established the Metropolis walk,
 
     \Else
         \State $s'.\sigma \gets s.\sigma + U(-1,1)$
-        \State $s'.\sigma \gets$ Reflect$(s'.\sigma,\sigma_{\min})$
+        \State $s'.\sigma \gets$ Apply boundary conditions to $s'.\sigma$
     \EndIf
 
     \State Update the influence region of $s'$
@@ -201,7 +208,7 @@ Once we narrowed down on the representation and established the Metropolis walk,
 \end{algorithm}
 As one can see in algorithm \ref{alg:surface_annealing} an "integrator" is used, and "influence region", "local integration" are mentioned. Those are merely part of our optimization technique 
 which we'll discuss in the next section!
-\subsection{Optimization}
+\subsection{Performance Optimization}
 A naive implementation of (Algorithm \ref{alg:surface_annealing}) would prove to be impractical time-wise, as such a number of optimization techniques were employed. Some of which 
 took advantage of our representation, and others were machine level optimizations.\newline
 To begin with the former, our choice of basis functions have effectively compact support, to make that statement rigorous notice that a Gaussian has the following property:
@@ -216,14 +223,13 @@ $$
     \boxed{r = \sqrt{-2\sigma^2 log( \frac{\epsilon}{|c|} )} }
 \end{aligned}
 $$
-We call the resulting radius our "radius of influence" and the radius along with $\mu$ defines an "influence circle" or "influence region". For our approach we used $\epsilon=1e-8$ and a smaller
+We call the resulting radius our "radius of influence" and the radius along with $\mu$ defines an "influence circle" or "influence region". For our approach we used $\epsilon=1e-8$ and a bigger
 choice of $\epsilon$ would result in less accuracy and more visible discontinuities. Note that if $|c|<\epsilon$ then we consider that this basis function has no influence on the surface. \newline
 Influence regions are useful since our annealing proposals are local, we modify a single basis function at a time. We can exploit that locality to accelerate our integration!
 Instead of computing the integral over the entire domain after a proposal is made, we confine our integration to the union of the influence region of the modified basis function before and after the proposal. One can see that this is true by noting that 
 every point outside of that union doesn't change. A downside to this is that we do incremental integration which can suffer from numerical drift, we will get back to this in our experiments section.\newline
-Another fact to exploit is the fact that our triangulation is constant throughout the optimization phase, we never modify the triangulated mesh. This can be exploited in the following way: First 
-of all, numerical integration was performed using 7-point Gaussian Quadrature, to accelerate things, the quadrature points were precomputed before we begin the annealing phase and they were cached inside a "QuadratureUnits" structure.
-Additionally, since all our integrations are confined to a union of two influence regions, a spatial acceleration data structure was used. Namely a "bounded volume hierarchy" or BVH for short. Two BVHs were used, one that stored triangles and one that stored quadrature points.
+Another fact to exploit is that our triangulation is constant throughout the optimization phase. This can be exploited in the following way: The integration quadrature points were precomputed before we begin the annealing phase and they were cached inside a "QuadratureUnits" structure.
+Additionally, since all our integrations are confined to a union of two influence regions, a spatial acceleration data structure was used, namely a "bounded volume hierarchy" or BVH for short. Two BVHs were used, one that stored triangles and one that stored quadrature points.
 The former was used during integration, once the influence regions were determined we look up the correct triangles using the triangle BVH, this reduces our look up time from $\mathcal{O}(n)$ to $\mathcal{O}(log(n) + k )$ where $k$ is the number of resulting triangles.\newline
 Additionally, since we're only interested in quadrature points, the surface was only sampled there! Once a proposal is accepted the quadrature point BVH is used to quickly find the relevant points and their values get incrementally updated as well.
 With these optimizations we achieve $\mathcal{O}(log(n) + p + q )$ complexity per annealing step where $p$ is the number of relevant quadrature points and $q$ is the number of relevant triangles.
@@ -246,27 +252,390 @@ graph our incremental calculations against the "real" results in order to prove 
 \subsection{Constraints and Boundary Conditions}
 Boundary conditions( the heights of the input polyline curves ) and constraints were handled using a penalty method. We effectively take our functional $\mathcal{F}$ and define a new "goal" functional as such
 $$
-    \mathcal{L}(S) = \mathcal{F}(S) + \sum_{n=1}^K \lambda_n ( \mathcal{C_n}(S) - C_n )^2 + \lambda \int_{\partial D}( S( c( s ) ) - h(s) )^2 ds
+    \mathcal{L}(S) = \mathcal{F}(S) + \sum_{n=1}^K \alpha_n ( \mathcal{C}_n(S) - C_n )^2 + \gamma \int_{\partial D}( S( c( s ) ) - h(s) )^2 ds
 $$
 Where $h$ is the height function of the boundary at point $(x,y)$, and $c$ is the boundary curve paramterization. this means we only support Dirichlet style boundary conditions, which is sufficient for our use cases.\newline
-The optimizer takes $\mathcal{L}$ as input and optimizes it, the choices of $\lambda$ and $\lambda_1, \lambda_2, \cdots, \lambda_n$ are user provided and remain constant throughout the annealing process.
-While this approach does not guarantee that the constraints or even boundary conditions are satisfied, our experimental results showed that we get surprisingly close to them assuming we pick reasonable input boundaries and input functionals. In the experiments section we will show
-how well the algorithm satisfies these boundaries and how the choices of lambdas affect the results. Additionally, our algorithm was adapted so that we are able to perform line integrals, for that 7 point Gaussian Quadrature was used( the choice of 7 was made to keep the implementation consistent and simple in regards to Triangle Quadrature) 
+The optimizer takes $\mathcal{L}$ as input and optimizes it, the choices of $\gamma$ and $\alpha_1, \alpha_2, \cdots, \alpha_n$ are user provided and remain constant throughout the annealing process.
+While this approach does not guarantee that the constraints or even boundary conditions are satisfied, our experimental results show that the annealing process tends to decrease the penalty cost correctly. In the experiments section we will show
+how well the algorithm satisfies these boundaries. Additionally, our algorithm was adapted so that we are able to perform line integrals, for that 7 point Gaussian Quadrature was used( the choice of 7 was made to keep the implementation simple by making things consistent with Triangle Quadrature) 
 and the boundary line segments were included in our triangle BVH, that way integration is able to take both triangles and lines into account.
 
 \section{Experiments}
 In this section we'll discuss some experiments that we've performed to study the behavior of our approach. We will attempt to answer the following questions:
 \begin{itemize}
-    \item{ How does the choice of sampling algorithm change the behavior? How does sampling resolution affect approximation error?}
-    \item{ Does guiding the algorithm to distribute basis functions around certain parts allow us to converge to a result faster? }
-    \item{ How well does the approach satisfy constraints? What kind of configurations don't behave well? }
-    \item{ How does the choice of our lambdas help/hinder constraint satisfaction? }
-    \item{ How much can we push the approach in terms of computation? }
-    \item{ How well does our incremental integration scheme fare against fully recomputing the integral during each annealing step? }
+    \item{ How does the optimizer perform against a known analytical result? }
+    \item{ Does the optimizer encounter numerical drift due to incremental evaluations? }
+    \item{ How does the choice of point sampling algorithm affect the result? }
+    \item{ How does the optimizer behave under a non-trivial domain with non-trivial boundary conditions? }
+    \item{ How well does the optimizer satisfy constraints? }                        
+    \item{ Can we make the optimizer produce interesting visual results? }
 \end{itemize}
-We will attempt to answer every question and support them with plots and figures.
+For each of these questions we'll produce plots that show metrics as our annealing schedule advances, we will measure 
+the goal functional, energy integral, constraint integrals, and boundary condition integrals. Additionally, we will provide plots that show
+accept/reject counts for move types. All of these metrics will have $\beta$ overlayed behind them so that we can quickly see how a change in $\beta$ affects the optimization process.\newline
+Note that in all our figures $N$ represents the number of basis functions being used.\newline
+Other questions can be stated and further analyzed, but we chose the above as they represent a good chunk of what the optimizer is capable of.
+\subsection{Approximating $\pi$}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_energy_error.pdf}
+    \caption{The distance between our energy evaluation and $\pi$.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_energy_error}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_integral_error.pdf}
+    \caption{The distance between our incremental integral and our full domain integral.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_integral_error}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_acceptance_move_mu.pdf}
+    \caption{Acceptance/Reject counts for moving $\mu$.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_mu}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_acceptance_move_coefficient.pdf}
+    \caption{Acceptance/Reject counts for moving the coefficient.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_coefficient}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_acceptance_move_sigma.pdf}
+    \caption{Acceptance/Reject counts for moving $\sigma$.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_sigma}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_poisson/seed_7801_boundary_condition.pdf}
+    \caption{Boundary Condition Error.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_bc}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pi_approximation_poisson/output_isometric.png}
+    \caption{Isometric view of the minimal surface for approximating $\pi$.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_isometric}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pi_approximation_poisson/output_top_down.png}
+    \caption{Top-down view of the minimal surface for approximating $\pi$.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_poisson_top_down}
+\end{figure}
+
+We begin with a simple experiment, we will optimize the following functional
+$$
+    \mathcal{F}( S ) = \int_{D} \sqrt{ 1 + S_x^2 + S_y^2 } dxdy
+$$
+over the flat unit disk with $z=0$, this problem is a standard minimal surfaces optimization problem. The result is well known, it should simply be $\pi$!
+We will utilize a linear annealing schedule that goes from $\beta=0.1$ to $\beta=100$ with a burn in period of $50,000$ iterations and a cooling period of $950,000$ iterations.
+To my own surprise, \figRef{fig:pi_poisson_energy_error} shows that we converge to $\pi$ down to an absolute error of $10^{-4}$( though the result is a bit noisy ). 
+And we can see that our incremental integration scheme is actually really good in terms of numerical drift, there is no discernible difference between computing the integral over the entire domain and using incremental 
+integration, this can be seen in \figRef{fig:pi_poisson_integral_error}. Additionally we can see some interesting behavior arising in our accept/reject count when it comes to $\mu$ and $\sigma$ moves, rejection barely increases as 
+we decrease the tempreature this can be seen in \figRef{fig:pi_poisson_mu} and \figRef{fig:pi_poisson_sigma}. We can see a huge contrast btween those plots and \figRef{fig:pi_poisson_coefficient}, one possible theory that we thought of is that 
+the optimal surface here should either have a coefficient of $0$ for each basis function(or coefficients that would cause them to cancel out), or really large standard variation. Our guess is the former at which case the choice of $\mu$ and $\sigma$ wouldn't change the integral much.\newline
+As expected he results in \figRef{fig:pi_poisson_isometric} and \figRef{fig:pi_poisson_top_down} show a flat surface, which is the desired result.\newline
+Finally notice that the optimizer didn't do a bad job when it comes to satisfying boundary conditions it did so with an absolute error of about $10^{-4}-10^{-3}$
+Overall the results of these experiments show that there is some promise in the approach, and that it can approximate $\pi$( though not in the most computationally efficinet way :) ), additionally 
+our incremental schemes seem to be doing great against full integral evaluations, as such we will stop including those plots in the upcoming expirements.
+\subsection{Approximating $\pi$ using quad tree sampling}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_quad_tree/seed_7801_energy_error.pdf}
+    \caption{The distance between our energy evaluation and $\pi$ using Quad Tree sampling.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_quad_tree_energy_error}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./pi_approximation_quad_tree/seed_7801_boundary_condition.pdf}
+    \caption{The boundary condition error using Quad Tree sampling.
+    SEED=7801, BURN\_IN=50,000, COOLING=950,000, N=21.}
+    \label{fig:pi_quad_tree_bc}
+\end{figure}
+As opposed to our last experiment( which used Poisson Disk Sampling ) our goal with this expirement is to approximate via Quad Tree sampling, everything else was kept the same. in this result we will only include the 
+energy error and boundary condition error, any plot that was omitted was deemed too similar/uninteresting.\newline
+As a first observation, we can see that the energy error in \figRef{fig:pi_quad_tree_energy_error} exhibits a different behavior from the one we observed in 
+\figRef{fig:pi_poisson_integral_error}, in this case the optimizer didn't get as close, and more importantly, there wasn't a clear plateu!
+When it comes to boundary condition error, the overall behavior looks the same, except for the fact that quad tree sampling couldn't get as close.
+We should note that quad tree sampling still made a reasonable tradeoff, it was actually considerably faster than Poisson Disk sampling( although we wont provide concrete numbers due to time constraints! ).
+\subsection{Catenoid}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./catenoid/seed_7801_energy.pdf}
+    \caption{The energy of the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_energy}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./catenoid/seed_7801_acceptance_move_mu.pdf}
+    \caption{Acceptance/Reject counts for moving $\mu$ in the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_mu}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./catenoid/seed_7801_acceptance_move_coefficient.pdf}
+    \caption{Acceptance/Reject counts for moving the coefficient in the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_coefficient}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./catenoid/seed_7801_acceptance_move_sigma.pdf}
+    \caption{Acceptance/Reject counts for moving $\sigma$ in the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_sigma}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./catenoid/seed_7801_boundary_condition.pdf}
+    \caption{Boundary Condition Error in the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_bc}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./catenoid/output_isometric.png}
+    \caption{Isometric view of the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_isometric}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./catenoid/output_top_down.png}
+    \caption{Top-down view of the catenoid approximation.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:catenoid_top_down}
+\end{figure}
+In this expirement, we will attempt to simulate a more interesting problem. We will still work with the minimum surface functional but we will provide a different domain with different boundary conditions.
+In this case we built a boundary made up of a circle of radius 2 with a concentric hole inside it with radius 1. The height of the hole was set to $z=3$ while the outer circle was set to $z=0$. Looking up the literature, this configuration should not produce a feasible surface( as the seperation between the circles is too high ).
+Regardless, it would be interesting to see what kind of surface is produced and how our metrics react. Poisson Disk Sampling was used to sample the domain, and an annealing schedule that's set by
+$$
+    \beta( t ) = 0.1 \cdot 100^t
+$$
+where $t$ varies in $[0,1]$, additionally a burn in period of $50,000$ and a cool down period of $450,000$ were used.\newline
+Note since the separation is too wide here, we don't have an analytical solution to compare against. However, we can see in 
+\figRef{fig:catenoid_energy} and \figRef{fig:catenoid_bc} that the energy and boundary condition errors are decreasing heavily as expected!\newline
+Confirming our theory from the first experiment, we can see in \figRef{fig:catenoid_mu} and \figRef{fig:catenoid_sigma} that moving $\mu$ and $\sigma$ now has an effect on the integral and more of those moves are getting rejected, although it is 
+a lot less than coefficient moves as seen in \figRef{fig:catenoid_coefficient}.\newline
+As for the surface itself, the surface plots in \figRef{fig:catenoid_isometric} and \figRef{fig:catenoid_top_down} show what we expect, a smooth surface that interpolates nicely between the two boundaries following Catenary like curves. Interestingly enough, the surface has some noise around the boundaries, which form due to a fast annealing schedule( no time :) )!. 
+Additionally, by looking at the colour scale legend, we can see that the maximal height that was achieved is well above the height specified by the boundary condition( which was $3$) in this case. Again this can be mitigated by slowing down the annealing schedule.
+\subsection{Constraints with a different energy}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_energy.pdf}
+    \caption{The energy of the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_energy}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_acceptance_move_mu.pdf}
+    \caption{Acceptance/Reject counts for moving $\mu$ in the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_mu}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_acceptance_move_coefficient.pdf}
+    \caption{Acceptance/Reject counts for moving the coefficient in the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_coefficient}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_acceptance_move_sigma.pdf}
+    \caption{Acceptance/Reject counts for moving $\sigma$ in the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_sigma}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_boundary_condition.pdf}
+    \caption{Boundary Condition Error for the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_bc}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{./constraints/seed_7801_constraint_0.pdf}
+    \caption{Constraint Error for the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_constraint}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./constraints/output_isometric.png}
+    \caption{Isometric view of the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_isometric}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./constraints/output_top_down.png}
+    \caption{Top-down view of the constrained surface.
+    SEED=7801, BURN\_IN=50,000, COOLING=450,000, N=356.}
+    \label{fig:constraints_top_down}
+\end{figure}
+In this final experiment we will use the following energy functional
+$$
+    \mathcal{F}(S) = \int_D ( S_{xx} + S_{yy} - 1.0 )^2 dydx
+$$
+Under the following simple constraint
+$$
+    \mathcal{C}(S) = \int_D ( S - 0.5 )^2 dydx
+$$
+in a flat, hexagonal domain at $z=0$, Poisson Disk sampling and the same annealing schedule from the last experiment were used.
+What's interesting about the functional is that it's attempting to make the Laplacian of the surface as close as it can to $1.0$ while making the height equal to $0.5$ and respecting the boundary conditions at the boundary of the disk.
+As expected the energy quickly jumps down to near $0$ in \figRef{fig:constraints_energy}, and the move accept/reject behavior resembles previous experiments.
+One thing to note here is the shape of the surface in \figRef{fig:constraints_isometric} and \figRef{fig:constraints_top_down}, the hexagonal domain boundary is being handled nicely, and the surface remained smooth!
+Another thing to note is how constraints and boundary conditions were handled in \figRef{fig:constraints_bc} and \figRef{fig:constraints_constraint}.
+
+\subsection{Some attempts at interesting surfaces}
+What follows are a few renders of some interesting surfaces that were encountered during the development process of the project
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/waves.png}
+    \caption{A surface that was created by setting a constraint on $S_x$ while performing minimal surface optimization}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/sin_waves.png}
+    \caption{A minimal surface optimization where a circular boundary curve was used, and the heights on the curve follow a $sin$ wave}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/cusp.png}
+    \caption{Another minimal surface optimization with a mix of constraints on the gradient.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/bumpy.png}
+    \caption{A minimal surfaces optimization with lots of functions and a short annealing schedule, you can see the bumps!}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/pattern_formation.png}
+    \caption{An attempt at pattern formation energies( I forgot which :( ), here a leaf clover pattern was generated!}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./pics/petri_dish.png}
+    \caption{A top down view of a random optimization problem( I forgot the setup here )}
+\end{figure}
 
 \section{Conclusion and Reflection}
-\section{Future Works}
-\section{References}
+Our approach combines both stochastic optimization and computational geometry techniques to attempt to solve functional optimization problems, although the results weren't as 
+satisfactory in terms of convergence errors, the project was nonetheless provided a challenging design problem with a lot of moving parts. A lot of the convergence issues can be attributed 
+to fast annealing schedules, which were used due to time constraints and computational feasibility. In truth, the slowest schedules that can be used range in the tens of millions which would take about 30 minutes to an hour to run. 
+Regardless, I'm still proud of the optimization work that was done to get it this low.
+The project was built via an iterative design process, I began by optimizing polygonal meshes and started slowly introducing aspects from FEM and functional analysis, in the end I would say I'm 
+proud of what was achieved. And although there are many methods that would beat this approach, I think it can still be useful when the parameter space is too high dimensional. I should note that 
+the slowdown only arises from the number of triangles used and not from the number of basis functions, which means that a high number of basis functions can be used without affecting performance!
+To summarize, in-spite of the unsatisfactory results in some experiments, I would still call this project a success!
+\section{Future Refinements}
+While working on this project I thought of a few alternatives but chose not to implement them, those include
+\begin{itemize}
+    \item{ Using a different set of basis functions, this was briefly discussed in the representation section. }
+    \item{ Handling boundary conditions, I converged on a penalty method towards the end, but at the start of the project I was actually using a manual way that would force the boundary conditions to always be satisfied. However, my method was too restrictive and prevented the optimizer from exploring the space properly, I still think there is a better approach to handle them( for example by changing the basis functions as mentioned above ) but I had no time to explore those. }
+    \item{ SIMD to accelerate integration, I briefly thought of using SIMD in addition to multi-threading to fully vectorize integration, implementing this would have required an architecture change and I chose not to do it. }
+    \item{ Handling general parametrized surfaces. In this project I only handled height functions, but a more general approach that could handle generalized surfaces would be a lot more powerful( as it would allow overhangs ). I did not invest much time into discovering this angle. }
+    \item{ Allowing the optimizer to add and remove basis functions. This would make the optimizer a lot more powerful but it comes at a cost of having to handle non-symmetric transition probabilities, I chose not to explore it either! } 
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{metropolis1953}
+N. Metropolis, A. W. Rosenbluth, M. N. Rosenbluth,
+A. H. Teller, and E. Teller,
+``Equation of State Calculations by Fast Computing Machines,''
+\textit{The Journal of Chemical Physics},
+vol. 21, no. 6, pp. 1087--1092, 1953.
+doi: 10.1063/1.1699114.
+
+\bibitem{hastings1970}
+W. K. Hastings,
+``Monte Carlo Sampling Methods Using Markov Chains
+and Their Applications,''
+\textit{Biometrika},
+vol. 57, no. 1, pp. 97--109, 1970.
+doi: 10.1093/biomet/57.1.97.
+
+\bibitem{kirkpatrick1983}
+S. Kirkpatrick, C. D. Gelatt, and M. P. Vecchi,
+``Optimization by Simulated Annealing,''
+\textit{Science},
+vol. 220, no. 4598, pp. 671--680, 1983.
+doi: 10.1126/science.220.4598.671.
+
+\bibitem{shewchuk1996}
+J. R. Shewchuk,
+``Triangle: Engineering a 2D Quality Mesh Generator
+and Delaunay Triangulator,''
+in \textit{Applied Computational Geometry:
+Towards Geometric Engineering},
+Lecture Notes in Computer Science, vol. 1148,
+pp. 203--222, Springer, 1996.
+doi: 10.1007/BFb0014497.
+
+\bibitem{bridson2007}
+R. Bridson,
+``Fast Poisson Disk Sampling in Arbitrary Dimensions,''
+in \textit{ACM SIGGRAPH 2007 Sketches},
+2007.
+doi: 10.1145/1278780.1278807.
+
+\bibitem{dunavant1985}
+D. A. Dunavant,
+``High Degree Efficient Symmetrical Gaussian Quadrature
+Rules for the Triangle,''
+\textit{International Journal for Numerical Methods
+in Engineering},
+vol. 21, no. 6, pp. 1129--1148, 1985.
+doi: 10.1002/nme.1620210612.
+
+\bibitem{hughes1987}
+T. J. R. Hughes,
+\textit{The Finite Element Method:
+Linear Static and Dynamic Finite Element Analysis}.
+Prentice-Hall, 1987.
+
+\bibitem{deberg2008}
+M. de Berg, O. Cheong, M. van Kreveld, and M. Overmars,
+\textit{Computational Geometry: Algorithms and Applications},
+3rd ed.
+Springer, 2008.
+doi: 10.1007/978-3-540-77974-2.
+
+\end{thebibliography}
 \end{document}
